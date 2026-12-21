@@ -1,0 +1,73 @@
+# Mobship Mobile CI/CD Configuration
+# Docs: https://github.com/mobship/mobship
+
+project:
+  name: shop_demo
+  type: flutter
+  platforms:
+    - android
+    - ios
+  android_dir: android
+  ios_dir: ios
+ci:
+  provider: github
+  repository: demo-org/shop-demo
+  default_branch: main
+versioning:
+  version_strategy: project_file
+  build_number_strategy: ci_run
+  build_number_offset: 0
+  tag_prefix: v
+  default_version: 1.0.0
+environments:
+  dev:
+    android_flavor: dev
+    ios_scheme: dev
+    ios_export_method: ad-hoc
+    version_suffix: -dev
+    build_args: []
+    firebase_android_app_id_env: FIREBASE_ANDROID_APP_ID_DEV
+    firebase_ios_app_id_env: FIREBASE_IOS_APP_ID_DEV
+    firebase_groups:
+      - internal-devs
+    promotable_to_store: false
+  staging:
+    android_flavor: staging
+    ios_scheme: staging
+    ios_export_method: ad-hoc
+    version_suffix: -staging
+    build_args: []
+    firebase_android_app_id_env: FIREBASE_ANDROID_APP_ID_STAGING
+    firebase_ios_app_id_env: FIREBASE_IOS_APP_ID_STAGING
+    firebase_groups:
+      - qa-team
+    promotable_to_store: false
+  prod:
+    android_flavor: prod
+    ios_scheme: prod
+    ios_export_method: ad-hoc
+    build_args: []
+    firebase_android_app_id_env: FIREBASE_ANDROID_APP_ID_PROD
+    firebase_ios_app_id_env: FIREBASE_IOS_APP_ID_PROD
+    firebase_groups:
+      - stakeholders
+    promotable_to_store: true
+  uat:
+    android_flavor: uat
+    ios_scheme: uat
+    ios_export_method: ad-hoc
+    version_suffix: -uat
+    build_args: []
+    firebase_android_app_id_env: FIREBASE_ANDROID_APP_ID_UAT
+    firebase_ios_app_id_env: FIREBASE_IOS_APP_ID_UAT
+    firebase_groups:
+      - qa-team
+      - client-uat
+    promotable_to_store: false
+notifications:
+  telegram:
+    enabled: true
+    parse_mode: HTML
+  discord:
+    enabled: false
+    username: Mobship Bot

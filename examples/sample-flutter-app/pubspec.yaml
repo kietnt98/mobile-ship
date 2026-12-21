@@ -1,0 +1,11 @@
+name: shop_demo
+description: Sample Flutter mobile app to test mobship CLI
+publish_to: 'none'
+version: 1.2.0+15
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter

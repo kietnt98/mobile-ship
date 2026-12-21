@@ -1,0 +1,44 @@
+{
+  "name": "mobship",
+  "version": "0.1.0",
+  "description": "Mobile CI/CD Automation CLI for Flutter, Android Native, and iOS Native (GitHub Actions & GitLab CI, Fastlane, Firebase App Distribution, Telegram/Discord)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kietnt98/mobile-ship.git"
+  },
+  "type": "module",
+  "bin": {
+    "mobship": "./dist/cli/index.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "dev": "tsx src/cli/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.10.0",
+    "commander": "^13.1.0",
+    "picocolors": "^1.1.1",
+    "tweetnacl": "^1.0.3",
+    "tweetnacl-sealedbox-js": "^1.2.0",
+    "yaml": "^2.7.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.7"
+  }
+}

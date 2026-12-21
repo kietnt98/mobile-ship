@@ -1,0 +1,130 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import * as p from '@clack/prompts';
+import pc from 'picocolors';
+import { resolveProviderToken } from '../../core/auth/store.js';
+import { loadConfig } from '../../core/config/loader.js';
+import { createCIProvider } from '../../providers/ci/factory.js';
+import { getRequiredSecrets } from '../../templates/secrets-checklist.js';
+
+export async function runSecretsListCommand(cwd = process.cwd()): Promise<void> {
+  const config = loadConfig(cwd);
+  const { token } = resolveProviderToken(config.ci.provider);
+  const required = getRequiredSecrets(config);
+
+  let existing = new Set<string>();
+  if (token) {
+    const provider = createCIProvider(config, token);
+    const list = await provider.listSecrets();
+    existing = new Set(list);
+  }
+
+  console.log(
+    pc.bold(`\nCI Secrets for ${config.ci.repository} (${config.ci.provider}):\n`),
+  );
+
+  for (const spec of required) {
+    const status = !token
+      ? pc.dim('unknown (not logged in)')
+      : existing.has(spec.name)
+        ? pc.green('✔ configured')
+        : spec.required
+          ? pc.red('✖ missing (required)')
+          : pc.yellow('○ not set (optional)');
+
+    console.log(`  ${pc.cyan(spec.name.padEnd(36))} ${status}`);
+    console.log(`    ${pc.dim(spec.description)}`);
+  }
+  console.log('');
+}
+
+export async function runSecretsSetupCommand(cwd = process.cwd()): Promise<void> {
+  const config = loadConfig(cwd);
+  const { token } = resolveProviderToken(config.ci.provider);
+
+  if (!token) {
+    throw new Error(
+      `No ${config.ci.provider} token found. Run "mobship auth login" or set ${config.ci.provider === 'github' ? 'GITHUB_TOKEN' : 'GITLAB_TOKEN'} first.`,
+    );
+  }
+
+  const provider = createCIProvider(config, token);
+  const required = getRequiredSecrets(config);
+
+  let existing = new Set<string>();
+  try {
+    existing = new Set(await provider.listSecrets());
+  } catch {
+    // proceed even if listing fails
+  }
+
+  p.intro(
+    pc.bgCyan(
+      pc.black(` mobship secrets setup — ${config.ci.repository} (${config.ci.provider}) `),
+    ),
+  );
+
+  const selectedNames = await p.multiselect<string>({
+    message: 'Select secrets/variables to configure and upload to CI:',
+    initialValues: required
+      .filter((s) => s.required && !existing.has(s.name))
+      .map((s) => s.name),
+    options: required.map((s) => ({
+      value: s.name,
+      label: `${s.name} ${existing.has(s.name) ? pc.green('(already set)') : s.required ? pc.red('(missing)') : pc.dim('(optional)')}`,
+      hint: s.description,
+    })),
+    required: false,
+  });
+
+  if (p.isCancel(selectedNames) || selectedNames.length === 0) {
+    p.outro('No secrets selected.');
+    return;
+  }
+
+  for (const name of selectedNames) {
+    const spec = required.find((s) => s.name === name)!;
+    let secretValue = '';
+
+    if (spec.isFile) {
+      const filePathOrRaw = await p.text({
+        message: `${spec.name}: Enter local file path (or paste raw content):`,
+        placeholder: spec.base64Encode ? './release.keystore' : './firebase-service-account.json',
+      });
+      if (p.isCancel(filePathOrRaw)) {
+        p.cancel('Cancelled.');
+        process.exit(0);
+      }
+
+      const trimmed = filePathOrRaw.trim();
+      const resolvedPath = path.resolve(cwd, trimmed);
+      if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
+        const buf = fs.readFileSync(resolvedPath);
+        secretValue = spec.base64Encode ? buf.toString('base64') : buf.toString('utf-8');
+      } else {
+        secretValue = trimmed;
+      }
+    } else {
+      const input = await p.password({
+        message: `${spec.name} (${spec.description}):`,
+      });
+      if (p.isCancel(input)) {
+        p.cancel('Cancelled.');
+        process.exit(0);
+      }
+      secretValue = input.trim();
+    }
+
+    if (!secretValue) {
+      p.log.warn(`Skipped ${spec.name} (empty value).`);
+      continue;
+    }
+
+    const spinner = p.spinner();
+    spinner.start(`Uploading ${spec.name} to ${config.ci.provider}...`);
+    await provider.setSecret(spec.name, secretValue);
+    spinner.stop(pc.green(`✔ Uploaded ${spec.name}`));
+  }
+
+  p.outro(pc.green('All selected secrets uploaded! Run "mobship doctor" to verify.'));
+}

@@ -1,0 +1,19 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace = "com.demo.shop"
+    defaultConfig {
+        applicationId = "com.demo.shop"
+        versionCode = 15
+        versionName = "1.2.0"
+    }
+    flavorDimensions += "env"
+    productFlavors {
+        dev { dimension "env"; applicationIdSuffix ".dev" }
+        staging { dimension "env"; applicationIdSuffix ".staging" }
+        uat { dimension "env"; applicationIdSuffix ".uat" }
+        prod { dimension "env" }
+    }
+}
