@@ -2,7 +2,11 @@
 import { Command } from 'commander';
 import pc from 'picocolors';
 import { runAuthLoginCommand, runAuthStatusCommand } from './commands/auth.js';
-import { runBotStartCommand, runBotWebhookCommand } from './commands/bot.js';
+import {
+  runBotInitCommand,
+  runBotStartCommand,
+  runBotWebhookCommand,
+} from './commands/bot.js';
 import { runBuildCommand } from './commands/build.js';
 import { runDoctorCommand } from './commands/doctor.js';
 import { runEnvAddCommand, runEnvListCommand, runEnvRemoveCommand } from './commands/env.js';
@@ -190,14 +194,24 @@ const botCmd = program
   .description('Run ChatOps bot to trigger builds from Telegram / Discord messages');
 
 botCmd
+  .command('init')
+  .description('Generate 24/7 deployment files (Cloudflare Workers free tier and/or Docker)')
+  .option('-t, --target <target>', 'Deploy target (cloudflare | docker | both)')
+  .action(async (opts: { target?: 'cloudflare' | 'docker' | 'both' }) => {
+    await runBotInitCommand({ target: opts.target });
+  });
+
+botCmd
   .command('start')
   .description('Start Telegram long-polling and/or Discord Gateway bot (no public HTTPS domain needed)')
   .option('--telegram-only', 'Only start Telegram bot listener')
   .option('--discord-only', 'Only start Discord bot listener')
-  .action(async (opts: { telegramOnly?: boolean; discordOnly?: boolean }) => {
+  .option('-c, --config <file>', 'Path to multi-project mobship-bot.yml config')
+  .action(async (opts: { telegramOnly?: boolean; discordOnly?: boolean; config?: string }) => {
     await runBotStartCommand({
       telegramOnly: opts.telegramOnly,
       discordOnly: opts.discordOnly,
+      configFile: opts.config,
     });
   });
 
@@ -206,10 +220,12 @@ botCmd
   .description('Start HTTP webhook server for Telegram / Discord ChatOps (for VPS, Docker, reverse proxy)')
   .option('-p, --port <port>', 'Port to listen on (default: 3000)', (v) => Number.parseInt(v, 10))
   .option('--host <host>', 'Host interface to bind (default: 0.0.0.0)')
-  .action(async (opts: { port?: number; host?: string }) => {
+  .option('-c, --config <file>', 'Path to multi-project mobship-bot.yml config')
+  .action(async (opts: { port?: number; host?: string; config?: string }) => {
     await runBotWebhookCommand({
       port: opts.port,
       host: opts.host,
+      configFile: opts.config,
     });
   });
 
