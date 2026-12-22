@@ -147,11 +147,28 @@ function renderIosPlatformBlock(
 platform :ios do
   desc "Build iOS app for the resolved dynamic environment and upload to Firebase App Distribution"
   lane :distribute do
+    setup_ci if is_ci
+
     if ENV["APP_STORE_CONNECT_API_KEY_ID"] && ENV["APP_STORE_CONNECT_API_KEY_PATH"] && File.exist?(ENV["APP_STORE_CONNECT_API_KEY_PATH"])
       app_store_connect_api_key(
         key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
         issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
         key_filepath: ENV["APP_STORE_CONNECT_API_KEY_PATH"]
+      )
+    end
+
+    if ENV["MATCH_GIT_URL"] && !ENV["MATCH_GIT_URL"].empty?
+      export_method = ENV["MOBSHIP_IOS_EXPORT_METHOD"] || "ad-hoc"
+      match_type = case export_method
+                   when "app-store" then "appstore"
+                   when "ad-hoc" then "adhoc"
+                   when "enterprise" then "enterprise"
+                   else "development"
+                   end
+      match(
+        type: match_type,
+        readonly: true,
+        git_url: ENV["MATCH_GIT_URL"]
       )
     end
 
