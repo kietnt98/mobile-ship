@@ -8,11 +8,18 @@ export interface CredentialsFile {
   github?: {
     token: string;
     host?: string;
+    hosts?: Record<string, string>;
   };
   gitlab?: {
     token: string;
     host?: string;
+    hosts?: Record<string, string>;
   };
+}
+
+export function normalizeHost(host?: string): string | undefined {
+  if (!host?.trim()) return undefined;
+  return host.trim().replace(/\/+$/, '').toLowerCase();
 }
 
 export function getCredentialsPath(): string {
@@ -36,16 +43,49 @@ export function saveCredentials(creds: CredentialsFile): string {
   return credPath;
 }
 
-export function resolveProviderToken(provider: CIProviderType): {
+export function saveProviderToken(
+  provider: CIProviderType,
+  token: string,
+  host?: string,
+): string {
+  const creds = readCredentials();
+  const normalized = normalizeHost(host);
+  const existing = creds[provider] ?? { token: '' };
+
+  if (normalized) {
+    existing.hosts = { ...(existing.hosts ?? {}), [normalized]: token };
+    if (!existing.token) {
+      existing.token = token;
+      existing.host = normalized;
+    }
+  } else {
+    existing.token = token;
+  }
+
+  creds[provider] = existing;
+  return saveCredentials(creds);
+}
+
+export function resolveProviderToken(
+  provider: CIProviderType,
+  host?: string,
+): {
   token: string | null;
   source: 'env' | 'credentials_file' | 'cli' | 'none';
 } {
+  const normalizedHost = normalizeHost(host);
+  const creds = readCredentials();
+
   if (provider === 'github') {
     const envToken = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
     if (envToken) return { token: envToken, source: 'env' };
 
-    const stored = readCredentials().github?.token;
-    if (stored) return { token: stored, source: 'credentials_file' };
+    if (normalizedHost && creds.github?.hosts?.[normalizedHost]) {
+      return { token: creds.github.hosts[normalizedHost], source: 'credentials_file' };
+    }
+    if (creds.github?.token) {
+      return { token: creds.github.token, source: 'credentials_file' };
+    }
 
     try {
       const ghToken = execFileSync('gh', ['auth', 'token'], {
@@ -64,8 +104,12 @@ export function resolveProviderToken(provider: CIProviderType): {
     const envToken = process.env.GITLAB_TOKEN ?? process.env.GL_TOKEN;
     if (envToken) return { token: envToken, source: 'env' };
 
-    const stored = readCredentials().gitlab?.token;
-    if (stored) return { token: stored, source: 'credentials_file' };
+    if (normalizedHost && creds.gitlab?.hosts?.[normalizedHost]) {
+      return { token: creds.gitlab.hosts[normalizedHost], source: 'credentials_file' };
+    }
+    if (creds.gitlab?.token) {
+      return { token: creds.gitlab.token, source: 'credentials_file' };
+    }
 
     return { token: null, source: 'none' };
   }

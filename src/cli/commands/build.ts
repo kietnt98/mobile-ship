@@ -94,7 +94,7 @@ export async function runBuildCommand(options: BuildCommandOptions = {}): Promis
     return;
   }
 
-  const { token } = resolveProviderToken(config.ci.provider);
+  const { token } = resolveProviderToken(config.ci.provider, config.ci.host);
   if (!token) {
     throw new Error(
       `No ${config.ci.provider} token found. Run "mobship auth login" or set ${config.ci.provider === 'github' ? 'GITHUB_TOKEN' : 'GITLAB_TOKEN'}.`,

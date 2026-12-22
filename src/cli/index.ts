@@ -65,10 +65,11 @@ const authCmd = program.command('auth').description('Manage GitHub / GitLab auth
 
 authCmd
   .command('login')
-  .description('Save a GitHub or GitLab personal access token locally')
+  .description('Save a GitHub or GitLab (SaaS / Enterprise) personal access token locally')
   .option('--provider <provider>', 'CI provider (github | gitlab)')
+  .option('--host <url>', 'Self-hosted GitLab/GitHub Enterprise URL (e.g. https://git.company.com)')
   .option('--token <token>', 'Personal access token')
-  .action(async (opts: { provider?: CIProviderType; token?: string }) => {
+  .action(async (opts: { provider?: CIProviderType; host?: string; token?: string }) => {
     await runAuthLoginCommand(opts);
   });
 
@@ -185,11 +186,19 @@ program
 
 program
   .command('doctor')
-  .description('Validate .mobship.yml, CI files, authentication, secrets, and optionally test notifications')
+  .description('Validate .mobship.yml, CI files, authentication, secrets, Firebase pre-flight, and test notifications')
   .option('--test-notify', 'Send a test notification to configured Telegram/Discord channels')
-  .action(async (opts: { testNotify?: boolean }) => {
-    await runDoctorCommand({ testNotify: opts.testNotify });
-  });
+  .option('--firebase-sa <path>', 'Path to Firebase Service Account JSON for pre-flight IAM & group check')
+  .option('--firebase-app-id <appId>', 'Firebase App ID (1:<projectNumber>:android:...) for pre-flight check')
+  .action(
+    async (opts: { testNotify?: boolean; firebaseSa?: string; firebaseAppId?: string }) => {
+      await runDoctorCommand({
+        testNotify: opts.testNotify,
+        firebaseSa: opts.firebaseSa,
+        firebaseAppId: opts.firebaseAppId,
+      });
+    },
+  );
 
 program.parseAsync(process.argv).catch((err: unknown) => {
   const msg = err instanceof Error ? err.message : String(err);

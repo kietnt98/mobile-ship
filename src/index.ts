@@ -4,6 +4,7 @@ export * from './core/detectors/project.js';
 export * from './core/detectors/git.js';
 export * from './core/versioning/resolver.js';
 export * from './core/changelog/generator.js';
+export * from './core/firebase/validator.js';
 export * from './providers/ci/types.js';
 export * from './providers/ci/github.js';
 export * from './providers/ci/gitlab.js';

@@ -98,17 +98,16 @@ Tài liệu này lưu lại toàn bộ hiện trạng đã hoàn thành và kế
 ---
 
 ### Backlog cải thiện từ quá trình Test thật End-to-End (Ưu tiên cao)
-- [ ] **Validate Service Account JSON ngay trong `mobship secrets setup`**: Kiểm tra `type === "service_account"`, `project_id`, `private_key` để chặn ngay lỗi đưa nhầm `google-services.json`.
-- [ ] **Pre-flight check Firebase trong `mobship doctor`**: Verify quyền `Firebase App Distribution Admin`, App ID và kiểm tra các `firebase_groups` trong `.mobship.yml` có tồn tại trên Firebase trước khi chạy CI.
-- [ ] **Gắn link tải trực tiếp từ Firebase vào Telegram/Discord (`--firebase-url`)**: Lấy `lane_context[SharedValues::FIREBASE_APP_DISTRO_RELEASE][:testingUri]` từ Fastlane truyền sang job `notify` để tester bấm tải app thẳng trên Telegram/Discord.
-- [ ] **Đồng bộ fix mới nhất sang GitLab CI template (`src/templates/gitlab.ts`)**: Áp dụng `/tmp` clone + `MOBSHIP_CLI_TOKEN` + `auto_tag` giống GitHub Actions.
-- [ ] **Hỗ trợ đầy đủ GitLab Enterprise (Self-Hosted)**:
+- [x] **Validate Service Account JSON ngay trong `mobship secrets setup` & `secrets set`**: Kiểm tra `type === "service_account"`, `project_id`, `private_key` để chặn ngay lỗi đưa nhầm `google-services.json`.
+- [x] **Pre-flight check Firebase trong `mobship doctor`**: Verify quyền `Firebase App Distribution Admin`, App ID và kiểm tra các `firebase_groups` trong `.mobship.yml` có tồn tại trên Firebase trước khi chạy CI (`--firebase-sa` & `--firebase-app-id`).
+- [x] **Gắn link tải trực tiếp từ Firebase vào Telegram/Discord (`--firebase-url`)**: Lấy `lane_context[SharedValues::FIREBASE_APP_DISTRO_RELEASE][:testingUri]` từ Fastlane truyền sang job `notify` (cả GitHub Actions & GitLab CI).
+- [x] **Đồng bộ fix mới nhất sang GitLab CI template (`src/templates/gitlab.ts`)**: Áp dụng `/tmp` clone + `MOBSHIP_CLI_TOKEN` + `CI_JOB_TOKEN` + `auto_tag` + `MOBSHIP_FIREBASE_URL`.
+- [x] **Hỗ trợ đầy đủ GitLab Enterprise (Self-Hosted)**:
   - Cho phép nhập `ci.host` tùy ý trong `mobship init` & `mobship auth login` (kể cả domain không chứa chữ `gitlab`, vd `git.company.com`), lưu token theo từng host riêng biệt.
   - Cấu hình custom Runner tags trong `.mobship.yml` (`ci.gitlab.runner_tags` cho `resolve`, `android`, `ios`, `notify`).
-  - Hỗ trợ CA certificate nội bộ (self-signed SSL) và kéo CLI từ GitLab Package Registry / mirror nội bộ bằng `CI_JOB_TOKEN` (chạy được trong mạng nội bộ không cần internet ra GitHub).
-- [ ] **Tối ưu tốc độ CI bằng Gradle cache**: Cache `~/.gradle/caches` trong workflow để giảm thời gian build Android từ ~4–5 phút xuống ~1–2 phút.
-- [ ] **Publish `mobship` lên npm (hoặc Public repo)**: Để CI gọi `npx --yes mobship` trực tiếp không cần `MOBSHIP_CLI_TOKEN` và không tốn thời gian `npm ci && tsc` mỗi job.
-- [ ] **Nâng cấp GitHub Actions runner actions**: Xử lý cảnh báo deprecation Node.js 20 của `actions/checkout` / `actions/setup-node`.
+  - Hỗ trợ CA certificate nội bộ (`ca_cert_path` -> `NODE_EXTRA_CA_CERTS` & `git http.sslCAInfo`) và kéo CLI từ GitLab mirror / private npm registry (`npm_registry`, `CI_JOB_TOKEN`).
+- [x] **Tối ưu tốc độ CI bằng Gradle cache & nâng Node.js 22**: Cache `~/.gradle/caches` / `.gradle/caches` trên cả GitHub Actions & GitLab CI.
+- [ ] **Publish `mobship` lên npm** *(chờ tài khoản npm của bạn để chạy `npm publish`)*.
 
 ### Backlog mở rộng sau Phase 4 (Tùy chọn)
 - [ ] Hỗ trợ thêm CI provider: **Bitbucket Pipelines**, **Azure DevOps**.

@@ -305,7 +305,8 @@ Mọi token, keystore, service account được lưu trên **GitHub Actions Secr
 | `mobship auth login \| status` | Lưu và kiểm tra token GitHub / GitLab trên máy local |
 | `mobship secrets list \| setup` | Kiểm tra và đẩy secrets trực tiếp lên GitHub Actions / GitLab CI |
 | `mobship build [options]` | Trigger CI pipeline build -> Firebase App Distribution -> Telegram/Discord |
-| `mobship doctor [--test-notify]` | Kiểm tra tính hợp lệ của config, CI files, auth, secrets và gửi tin nhắn test |
+| `mobship doctor [--test-notify]` | Kiểm tra config, CI files, auth, secrets, Firebase pre-flight (`--firebase-sa`, `--firebase-app-id`) và gửi tin nhắn test |
+| `mobship auth login [--host <url>]` | Lưu token GitHub / GitLab SaaS / GitLab Enterprise theo từng host riêng biệt |
 | `mobship resolve-build [options]` | *(CI Helper)* Resolve cấu hình môi trường, version động và git changelog |
 | `mobship notify [options]` | *(CI Helper)* Gửi thông báo kết quả build & Release Notes tới Telegram / Discord |
 

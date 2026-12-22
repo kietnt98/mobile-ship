@@ -92,6 +92,15 @@ ${buildStep}
     end
 
     firebase_app_distribution(firebase_options)
+
+    release = lane_context[SharedValues::FIREBASE_APP_DISTRO_RELEASE]
+    firebase_url = release && (release[:testingUri] || release["testingUri"] || release[:firebaseConsoleUri] || release["firebaseConsoleUri"])
+    if firebase_url && !firebase_url.empty?
+      File.write(File.expand_path("../mobship-firebase-url.txt"), firebase_url)
+      if ENV["GITHUB_OUTPUT"] && !ENV["GITHUB_OUTPUT"].empty?
+        File.open(ENV["GITHUB_OUTPUT"], "a") { |f| f.puts("firebase_url=#{firebase_url}") }
+      end
+    end
   end
 end
 `;
@@ -165,6 +174,15 @@ ${buildStep}
     end
 
     firebase_app_distribution(firebase_options)
+
+    release = lane_context[SharedValues::FIREBASE_APP_DISTRO_RELEASE]
+    firebase_url = release && (release[:testingUri] || release["testingUri"] || release[:firebaseConsoleUri] || release["firebaseConsoleUri"])
+    if firebase_url && !firebase_url.empty?
+      File.write(File.expand_path("../mobship-firebase-url.txt"), firebase_url)
+      if ENV["GITHUB_OUTPUT"] && !ENV["GITHUB_OUTPUT"].empty?
+        File.open(ENV["GITHUB_OUTPUT"], "a") { |f| f.puts("firebase_url=#{firebase_url}") }
+      end
+    end
   end
 end
 `;

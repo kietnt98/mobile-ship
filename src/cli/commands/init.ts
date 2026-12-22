@@ -170,10 +170,23 @@ export async function runInitCommand(options: InitCommandOptions = {}): Promise<
       initialValue: detectedGit.provider ?? 'github',
       options: [
         { value: 'github', label: 'GitHub Actions' },
-        { value: 'gitlab', label: 'GitLab CI/CD' },
+        { value: 'gitlab', label: 'GitLab CI/CD (SaaS or GitLab Enterprise Self-Hosted)' },
       ],
     }),
   );
+
+  let ciHost = detectedGit.host;
+  if (ciProvider === 'gitlab') {
+    const hostInput = assertNotCancelled(
+      await p.text({
+        message: 'GitLab host URL (leave blank for gitlab.com, or enter self-hosted e.g. https://git.company.com):',
+        initialValue: detectedGit.host ?? '',
+        placeholder: 'https://gitlab.com',
+      }),
+    );
+    const trimmed = (hostInput ?? '').trim().replace(/\/+$/, '');
+    ciHost = trimmed && trimmed !== 'https://gitlab.com' ? trimmed : undefined;
+  }
 
   const repository = assertNotCancelled(
     await p.text({
@@ -319,7 +332,7 @@ export async function runInitCommand(options: InitCommandOptions = {}): Promise<
     ci: {
       provider: ciProvider,
       repository: repository.trim(),
-      host: detectedGit.host,
+      host: ciHost,
       default_branch: defaultBranch.trim() || 'main',
       cli_package: 'github:kietnt98/mobile-ship',
     },
