@@ -1,6 +1,6 @@
 import type { MobshipConfig } from '../core/config/schema.js';
 import type { CIProvider } from '../providers/ci/types.js';
-import { handleBotCommand, type BotReply } from './command-handler.js';
+import { handleBotCommand, type BotIncomingContext, type BotReply } from './command-handler.js';
 
 export interface TelegramUpdate {
   update_id: number;
@@ -22,8 +22,9 @@ export interface TelegramUpdate {
 
 export interface TelegramHandlerDeps {
   botToken: string;
-  config: MobshipConfig;
-  ciProvider: CIProvider;
+  config?: MobshipConfig;
+  ciProvider?: CIProvider;
+  customHandler?: (ctx: BotIncomingContext) => Promise<BotReply>;
   fetchImpl?: typeof fetch;
   onLog?: (msg: string) => void;
 }
@@ -65,17 +66,17 @@ export async function handleTelegramUpdate(
   const chatId = String(msg.chat.id);
   const username = msg.from?.username ?? msg.from?.first_name;
 
-  const reply = await handleBotCommand(
-    {
-      channel: 'telegram',
-      userId,
-      username,
-      chatId,
-      text: msg.text,
-    },
-    deps.config,
-    deps.ciProvider,
-  );
+  const ctx: BotIncomingContext = {
+    channel: 'telegram',
+    userId,
+    username,
+    chatId,
+    text: msg.text,
+  };
+
+  const reply = deps.customHandler
+    ? await deps.customHandler(ctx)
+    : await handleBotCommand(ctx, deps.config!, deps.ciProvider!);
 
   if (reply.handled && reply.text) {
     deps.onLog?.(`[telegram] ${username ?? userId} (${chatId}): ${msg.text}`);

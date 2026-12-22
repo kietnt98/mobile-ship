@@ -375,8 +375,9 @@ Mọi token, keystore, service account được lưu trên **GitHub Actions Secr
 | `mobship auth login \| status` | Lưu và kiểm tra token GitHub / GitLab trên máy local |
 | `mobship secrets list \| setup` | Kiểm tra và đẩy secrets trực tiếp lên GitHub Actions / GitLab CI |
 | `mobship build [options]` | Trigger CI pipeline build -> Firebase App Distribution -> Telegram/Discord |
-| `mobship bot start` | Chạy ChatOps Bot lắng nghe lệnh `/build` (Telegram) & `!build` (Discord) qua Polling/Gateway |
-| `mobship bot webhook [--port 3000]` | Chạy HTTP Webhook Server cho Telegram / Discord ChatOps (VPS / Docker / Reverse Proxy) |
+| `mobship bot init [--target cloudflare\|docker\|both]` | Sinh sẵn bộ deploy bot 24/7 (Cloudflare Workers miễn phí &/hoặc Docker) |
+| `mobship bot start [--config mobship-bot.yml]` | Chạy ChatOps Bot lắng nghe lệnh `/build` (Telegram) & `!build` (Discord) qua Polling/Gateway |
+| `mobship bot webhook [--port 3000] [--config mobship-bot.yml]` | Chạy HTTP Webhook Server cho Telegram / Discord ChatOps (VPS / Docker / Reverse Proxy) |
 | `mobship doctor [--test-notify]` | Kiểm tra config, CI files, auth, secrets, Firebase pre-flight (`--firebase-sa`, `--firebase-app-id`) và gửi tin nhắn test |
 | `mobship auth login [--host <url>]` | Lưu token GitHub / GitLab SaaS / GitLab Enterprise theo từng host riêng biệt |
 | `mobship resolve-build [options]` | *(CI Helper)* Resolve cấu hình môi trường, version động và git changelog |
@@ -416,6 +417,41 @@ TELEGRAM_BOT_TOKEN="xxx" TELEGRAM_WEBHOOK_SECRET="my-secret" mobship bot webhook
 - `GET /health` — kiểm tra trạng thái server
 - `POST /webhook/telegram` — đăng ký với Telegram `setWebhook`
 - `POST /webhook/discord` — endpoint nhận lệnh Discord (hỗ trợ header `X-Mobship-Secret`)
+
+### 3. Deploy chạy 24/7 (Tắt máy vẫn gõ `/build` được)
+
+Chạy lệnh sau để sinh sẵn bộ deploy cho project của bạn:
+```bash
+mobship bot init
+# hoặc chọn thẳng:
+mobship bot init --target cloudflare   # Miễn phí 100% trên Cloudflare Workers (không cần VPS)
+mobship bot init --target docker       # Dockerfile + docker-compose.yml cho VPS / GitLab Enterprise
+```
+
+### 4. Multi-Project Bot (1 bot điều khiển nhiều repo mobile cho cả team/công ty)
+
+Tạo 1 file `mobship-bot.yml`:
+```yaml
+prefix: "!"
+allowed_user_ids: ["123456789"]
+projects:
+  shop-app:
+    provider: github
+    repository: org/shop-app
+    platforms: [android, ios]
+    environments: [dev, uat, prod]
+  driver-app:
+    provider: gitlab
+    host: https://git.company.com
+    repository: mobile/driver-app
+    platforms: [android]
+    environments: [dev, prod]
+```
+Chạy bot ở chế độ multi-project:
+```bash
+mobship bot start --config mobship-bot.yml
+```
+Sau đó gõ trong Telegram / Discord: `/projects`, `/build shop-app dev android`, `/build driver-app prod --bump patch`, `/status shop-app`.
 
 ---
 
