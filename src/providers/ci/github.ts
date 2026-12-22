@@ -5,6 +5,7 @@ import type {
   SetSecretOptions,
   TriggerBuildParams,
   TriggerBuildResult,
+  TriggerReleaseParams,
 } from './types.js';
 
 export interface GitHubProviderConfig {
@@ -86,6 +87,37 @@ export class GitHubProvider implements CIProvider {
       triggered: true,
       pipelineUrl,
       message: `Triggered GitHub Actions workflow "${this.workflowFile}" on branch "${params.branch}"`,
+    };
+  }
+
+  async triggerRelease(params: TriggerReleaseParams): Promise<TriggerBuildResult> {
+    const releaseWorkflow = 'mobship-release.yml';
+    const inputs: Record<string, string> = {
+      build_id: params.buildId,
+      store: params.store,
+      play_track: params.playTrack ?? 'internal',
+      play_rollout: params.playRollout ?? '1.0',
+      ios_destination: params.iosDestination ?? 'testflight',
+    };
+    if (params.notes) inputs.notes = params.notes;
+
+    await this.request(
+      `/repos/${this.config.repository}/actions/workflows/${releaseWorkflow}/dispatches`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ref: params.branch,
+          inputs,
+        }),
+      },
+    );
+
+    const pipelineUrl = `${this.webBase}/${this.config.repository}/actions/workflows/${releaseWorkflow}`;
+    return {
+      provider: 'github',
+      triggered: true,
+      pipelineUrl,
+      message: `Triggered GitHub Actions release workflow "${releaseWorkflow}" for build "${params.buildId}"`,
     };
   }
 

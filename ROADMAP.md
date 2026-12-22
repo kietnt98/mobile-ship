@@ -56,44 +56,24 @@ Tài liệu này lưu lại toàn bộ hiện trạng đã hoàn thành và kế
 
 ## 3. Kế hoạch CÒN CHƯA LÀM (Để làm tiếp sau)
 
-### Phase 4: Chọn bản build cũ -> Submit Google Play / App Store -> Theo dõi Review
+### Phase 4: Chọn bản build cũ -> Submit Google Play / App Store -> Theo dõi Review ✅ HOÀN THÀNH
 
 #### 4A. Build Registry (`src/core/registry/`)
-- [ ] Chuẩn hóa `build-manifest.json` (gồm `buildId`, `env`, `platform`, `versionName`, `buildNumber`, `commitSha`, `branch`, `artifactUrls`, `createdAt`).
-- [ ] Cập nhật pipeline build (`mobship-build.yml` & `.mobship/gitlab-ci.yml`) để upload artifact đã ký (`.aab` / `.ipa`) + `build-manifest.json` lên:
-  - **GitHub Releases** (pre-release tag `mobship-build/<env>/<version>+<build>`)
-  - **GitLab Generic Package Registry**
-- [ ] Viết `BuildRegistry` adapter (`listBuilds`, `getBuild`, `downloadArtifact`) cho GitHub & GitLab.
+- [x] Chuẩn hóa `BuildRecord` & `BuildArtifact` (`src/core/registry/types.ts`).
+- [x] Viết `GitHubBuildRegistry` (GitHub Releases `mobship-build/*`) & `GitLabBuildRegistry` (GitLab Generic Package Registry `mobship-builds`).
 
 #### 4B. Lệnh `mobship release` & Release Pipeline
-- [ ] Tạo lệnh `mobship release`:
-  - Lấy danh sách các bản build trước đó từ Build Registry, cho dev dùng phím mũi tên chọn.
-  - Chọn Store đích:
-    - **Google Play**: chọn track (`internal`, `alpha`, `beta`, `production`), tỉ lệ rollout (`10%`, `100%`, ...), release notes.
-    - **Apple App Store**: chọn `TestFlight` hoặc `App Store Review` (`submit_for_review: true`), release notes.
-  - Trigger pipeline release với `build_id` & tham số tương ứng.
-- [ ] Thêm template pipeline release:
-  - `.github/workflows/mobship-release.yml`
-  - Job `mobship:release:*` trong `.mobship/gitlab-ci.yml`
-- [ ] Thêm Fastlane lanes `android release` (`supply`) & `ios release` (`pilot` / `deliver`) tải lại artifact đã build (không phải build lại từ đầu).
-- [ ] Gửi thông báo *"Đã submit bản build lên Google Play / App Store"* qua Telegram / Discord.
+- [x] Tạo lệnh `mobship release` chọn bản build cũ tương tác (hoặc `--build-id`), chọn Google Play track/rollout hoặc Apple TestFlight / App Store Review.
+- [x] Thêm template `.github/workflows/mobship-release.yml` & Fastlane lanes `android release` (`upload_to_play_store`) & `ios release` (`upload_to_testflight` / `upload_to_app_store`).
+- [x] Gửi thông báo submit Store qua Telegram / Discord.
 
 #### 4C. Theo dõi trạng thái Review tự động (`mobship track-review`)
-- [ ] Tạo `src/providers/store/types.ts` (interface `StoreReviewTracker`).
-- [ ] Tạo `src/providers/store/app-store.ts`:
-  - Gọi **App Store Connect API** (JWT ES256 từ `.p8` key).
-  - Kiểm tra `GET /v1/appStoreVersions`: theo dõi `WAITING_FOR_REVIEW` -> `IN_REVIEW` -> `READY_FOR_SALE` / `PENDING_DEVELOPER_RELEASE` (🟢 Approved) hoặc `REJECTED` / `METADATA_REJECTED` (🔴 Rejected).
-- [ ] Tạo `src/providers/store/google-play.ts`:
-  - Gọi **Google Play Android Publisher API v3** (Service Account OAuth2 JWT).
-  - Kiểm tra trạng thái release trên track (`draft`, `inProgress`, `completed`, `halted`) kèm link mở nhanh Google Play Console.
-- [ ] Cơ chế lưu State chống spam thông báo:
-  - Lưu `review-state.json` trên orphan branch `mobship-state` (hoặc GitLab Package Registry / GitHub Gist), chỉ gửi thông báo khi trạng thái thay đổi.
-- [ ] Tạo lệnh `mobship track-review` & `mobship status` (xem trạng thái pipeline & review hiện tại).
-- [ ] Thêm template Cron workflow:
-  - `.github/workflows/mobship-review-tracker.yml` (`schedule: '*/20 * * * *'`)
-  - Job `mobship:track-review` cho GitLab Scheduled Pipeline.
-- [ ] Bổ sung secret `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` vào `secrets-checklist.ts` và `mobship secrets setup`.
-- [ ] Viết unit tests cho `BuildRegistry`, `AppStoreConnectClient`, `GooglePlayClient`, và `mobship release` / `track-review`.
+- [x] Tạo `AppStoreConnectClient` (ES256 JWT + `GET /v1/apps/{id}/appStoreVersions`).
+- [x] Tạo `GooglePlayClient` (RS256 OAuth2 + Android Publisher API v3 `edits/tracks`).
+- [x] Lưu state chống spam thông báo (`src/core/store/review-state.ts`, chỉ báo khi trạng thái thay đổi).
+- [x] Tạo lệnh `mobship track-review --notify` & `mobship status`.
+- [x] Thêm Cron workflow `.github/workflows/mobship-review-tracker.yml` (`*/20 * * * *`) & job `mobship:track-review` trong `.mobship/gitlab-ci.yml`.
+- [x] Bổ sung `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` vào `secrets-checklist.ts` và viết đầy đủ unit tests (`tests/phase4-release-and-review.test.ts`).
 
 ---
 

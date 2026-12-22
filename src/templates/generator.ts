@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { MobshipConfig } from '../core/config/schema.js';
 import { renderFastfile, renderGemfile, renderPluginfile } from './fastlane.js';
-import { renderGitHubBuildWorkflow } from './github.js';
+import {
+  renderGitHubBuildWorkflow,
+  renderGitHubReleaseWorkflow,
+  renderGitHubReviewTrackerWorkflow,
+} from './github.js';
 import { renderGitLabCiConfig, renderGitLabRootInclude } from './gitlab.js';
 import { renderSecretsChecklist } from './secrets-checklist.js';
 
@@ -21,10 +25,20 @@ export function generateProjectFiles(
 
   // 1. CI Workflow files
   if (config.ci.provider === 'github') {
-    filesToWrite.push({
-      relativePath: '.github/workflows/mobship-build.yml',
-      content: renderGitHubBuildWorkflow(config),
-    });
+    filesToWrite.push(
+      {
+        relativePath: '.github/workflows/mobship-build.yml',
+        content: renderGitHubBuildWorkflow(config),
+      },
+      {
+        relativePath: '.github/workflows/mobship-release.yml',
+        content: renderGitHubReleaseWorkflow(config),
+      },
+      {
+        relativePath: '.github/workflows/mobship-review-tracker.yml',
+        content: renderGitHubReviewTrackerWorkflow(config),
+      },
+    );
   } else if (config.ci.provider === 'gitlab') {
     filesToWrite.push({
       relativePath: '.mobship/gitlab-ci.yml',

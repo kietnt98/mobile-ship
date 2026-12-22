@@ -375,6 +375,9 @@ Mọi token, keystore, service account được lưu trên **GitHub Actions Secr
 | `mobship auth login \| status` | Lưu và kiểm tra token GitHub / GitLab trên máy local |
 | `mobship secrets list \| setup` | Kiểm tra và đẩy secrets trực tiếp lên GitHub Actions / GitLab CI |
 | `mobship build [options]` | Trigger CI pipeline build -> Firebase App Distribution -> Telegram/Discord |
+| `mobship release [options]` | Chọn bản build cũ từ Build Registry để đẩy lên Google Play / Apple App Store |
+| `mobship track-review [--notify]` | Kiểm tra trạng thái review trên App Store Connect & Google Play, báo Telegram/Discord khi đổi trạng thái |
+| `mobship status` | Xem các CI pipeline gần đây, danh sách build trong Registry và trạng thái review mới nhất |
 | `mobship bot start` | Chạy ChatOps Bot lắng nghe lệnh `/build` (Telegram) & `!build` (Discord) qua Polling/Gateway |
 | `mobship bot webhook [--port 3000]` | Chạy HTTP Webhook Server cho Telegram / Discord ChatOps (VPS / Docker / Reverse Proxy) |
 | `mobship doctor [--test-notify]` | Kiểm tra config, CI files, auth, secrets, Firebase pre-flight (`--firebase-sa`, `--firebase-app-id`) và gửi tin nhắn test |

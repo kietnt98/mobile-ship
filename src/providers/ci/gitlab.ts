@@ -4,6 +4,7 @@ import type {
   SetSecretOptions,
   TriggerBuildParams,
   TriggerBuildResult,
+  TriggerReleaseParams,
 } from './types.js';
 
 export interface GitLabProviderConfig {
@@ -76,6 +77,35 @@ export class GitLabProvider implements CIProvider {
       pipelineId: String(data.id),
       pipelineUrl: data.web_url,
       message: `Triggered GitLab pipeline #${data.id} on branch "${params.branch}"`,
+    };
+  }
+
+  async triggerRelease(params: TriggerReleaseParams): Promise<TriggerBuildResult> {
+    const variables: Array<{ key: string; value: string }> = [
+      { key: 'MOBSHIP_ACTION', value: 'release' },
+      { key: 'MOBSHIP_BUILD_ID', value: params.buildId },
+      { key: 'MOBSHIP_STORE', value: params.store },
+      { key: 'MOBSHIP_PLAY_TRACK', value: params.playTrack ?? 'internal' },
+      { key: 'MOBSHIP_PLAY_ROLLOUT', value: params.playRollout ?? '1.0' },
+      { key: 'MOBSHIP_IOS_DESTINATION', value: params.iosDestination ?? 'testflight' },
+    ];
+    if (params.notes) variables.push({ key: 'MOBSHIP_NOTES', value: params.notes });
+
+    const res = await this.request(`/projects/${this.projectId}/pipeline`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ref: params.branch,
+        variables,
+      }),
+    });
+
+    const data = (await res.json()) as { id: number; web_url: string };
+    return {
+      provider: 'gitlab',
+      triggered: true,
+      pipelineId: String(data.id),
+      pipelineUrl: data.web_url,
+      message: `Triggered GitLab release pipeline #${data.id} for build "${params.buildId}"`,
     };
   }
 
