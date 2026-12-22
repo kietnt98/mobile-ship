@@ -54,7 +54,11 @@ describe('Template Generation & E2E Resolve', () => {
     expect(parsedYaml.jobs).toBeDefined();
 
     // Validate Fastlane & secrets checklist exist
-    expect(fs.existsSync(path.join(dir, 'fastlane/Fastfile'))).toBe(true);
+    const fastfilePath = path.join(dir, 'fastlane/Fastfile');
+    expect(fs.existsSync(fastfilePath)).toBe(true);
+    const fastfileContent = fs.readFileSync(fastfilePath, 'utf-8');
+    expect(fastfileContent).toContain('setup_ci if is_ci');
+    expect(fastfileContent).toContain('match(');
     expect(fs.existsSync(path.join(dir, '.mobship/secrets-checklist.md'))).toBe(true);
 
     // Validate dynamic resolveBuildContext for custom "uat" environment
