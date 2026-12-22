@@ -6,3 +6,4 @@ coverage/
 .env.mobship.local
 .DS_Store
 *.log
+mobship-demo-app/
