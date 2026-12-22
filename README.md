@@ -71,20 +71,49 @@ flowchart LR
 
 ## Cài đặt
 
-Cài toàn cục qua **npm** (hoặc chạy trực tiếp bằng `npx mobship`):
+### Cách 1: Cài qua npm (Khuyên dùng)
 
+**Cài toàn cục (global):**
 ```bash
 npm install -g mobship
 ```
 
-Kiểm tra cài đặt thành công:
+**Hoặc chạy trực tiếp không cần cài (`npx`):**
+```bash
+npx mobship init
+npx mobship build --env dev --platform android
+```
 
+### Cách 2: Cài trực tiếp từ GitHub
+
+```bash
+npm install -g git+https://github.com/kietnt98/mobile-ship.git
+```
+
+### Cách 3: Cài thủ công (Manual) từ Source Code
+
+Phù hợp khi bạn muốn tự build local, tùy biến source code hoặc dùng trong mạng nội bộ không truy cập npmjs.org:
+
+```bash
+# 1. Clone source code
+git clone git@github.com:kietnt98/mobile-ship.git
+cd mobile-ship
+
+# 2. Cài dependencies & build TypeScript -> dist/
+npm install
+npm run build
+
+# 3. Link lệnh `mobship` toàn cục trên máy
+npm link
+```
+
+*(Nếu không muốn chạy `npm link`, bạn có thể gọi trực tiếp bằng Node ở bất kỳ repo mobile nào: `node /duong-dan/toi/mobile-ship/dist/cli/index.js init`).*
+
+**Kiểm tra cài đặt thành công:**
 ```bash
 mobship --cli-version
 mobship --help
 ```
-
-*(Hoặc nếu muốn build từ source code: `git clone git@github.com:kietnt98/mobile-ship.git && cd mobile-ship && npm install && npm run build && npm link`)*
 
 ---
 
@@ -109,19 +138,52 @@ Sau khi chạy xong, **commit và push** các file sinh ra lên Git:
 - `Gemfile`, `fastlane/Pluginfile`, `fastlane/Fastfile`
 - `.mobship/secrets-checklist.md`
 
-### Bước 2: Đăng nhập Git & Upload Secrets (Firebase, Telegram/Discord, Signing)
+### Bước 2: Cấu hình Secrets (Firebase, Telegram/Discord, Signing)
+
+Bạn có thể chọn **Cách tự động qua CLI** (khuyên dùng) hoặc **Cách thủ công trên Web UI**:
+
+#### Cách 2A: Tự động bằng CLI (Khuyên dùng)
 
 ```bash
-# 1. Lưu GitHub/GitLab Personal Access Token cục bộ (~/.mobship/credentials.json)
+# 1. Lưu GitHub / GitLab (hoặc GitLab Enterprise) Personal Access Token cục bộ (~/.mobship/credentials.json)
 #    (Bỏ qua nếu máy đã login `gh` CLI hoặc đã set env GITHUB_TOKEN / GITLAB_TOKEN)
 mobship auth login
+# Ví dụ cho GitLab Enterprise:
+# mobship auth login --provider gitlab --host https://git.company.com
 
 # 2. Nhập tương tác và đẩy secrets thẳng lên GitHub Actions Secrets / GitLab CI Variables
 mobship secrets setup
 
-# 3. Kiểm tra lại toàn bộ cấu hình & gửi tin nhắn test
-mobship doctor --test-notify
+# (Hoặc cập nhật nhanh 1 secret bất kỳ trong 1 dòng lệnh)
+mobship secrets set FIREBASE_SERVICE_ACCOUNT_JSON ./firebase-service-account.json
+mobship secrets set FIREBASE_ANDROID_APP_ID_DEV "1:123456789:android:abcdef"
+
+# 3. Kiểm tra lại toàn bộ cấu hình, quyền Firebase & gửi tin nhắn test
+mobship doctor \
+  --firebase-sa ./firebase-service-account.json \
+  --firebase-app-id "1:123456789:android:abcdef" \
+  --test-notify
 ```
+
+#### Cách 2B: Cấu hình thủ công (Manual) trên Web UI
+
+Nếu bạn không muốn cấp quyền ghi secrets cho CLI, hãy mở file `.mobship/secrets-checklist.md` vừa được sinh ra trong repo và tự thêm từng biến tại:
+- **GitHub**: *Repository -> Settings -> Secrets and variables -> Actions -> New repository secret*
+- **GitLab / GitLab Enterprise**: *Project -> Settings -> CI/CD -> Variables -> Add variable*
+
+Các lệnh chuẩn bị file thủ công (nếu cần encode base64):
+```bash
+# Encode Android Keystore (.jks) sang base64 (macOS / Linux)
+base64 -i release.keystore | tr -d '\n' | pbcopy
+
+# Encode App Store Connect API Key (.p8) sang base64
+base64 -i AuthKey_XXXXXX.p8 | tr -d '\n' | pbcopy
+```
+
+> **Checklist bắt buộc trên Firebase Console (tránh lỗi lúc upload):**
+> 1. Dùng đúng **Service Account JSON** (*Project Settings -> Service accounts -> Generate new private key*) — **KHÔNG** dùng `google-services.json`.
+> 2. Vào **Google Cloud Console -> IAM** của đúng `project_id`, cấp quyền **`Firebase App Distribution Admin`** cho email Service Account đó.
+> 3. Vào **Firebase Console -> App Distribution -> Testers & Groups**, tạo đúng tên group trùng với `firebase_groups` trong `.mobship.yml` và đảm bảo **Package name (`applicationId`)** của app khớp với Firebase App ID.
 
 ### Bước 3: Gõ 1 lệnh để Build & Gửi Release Notes
 
@@ -165,8 +227,18 @@ project:
 ci:
   provider: github # github | gitlab
   repository: org/shop-demo
-  # host: https://gitlab.company.com  # Tùy chọn nếu dùng self-hosted
+  # host: https://git.company.com     # Dùng cho GitLab Enterprise / Self-Hosted
   default_branch: main
+  cli_package: mobship                # Mặc định chạy từ npm (`mobship`), hoặc trỏ repo git nội bộ
+  # Cấu hình mở rộng cho GitLab Enterprise (tùy chọn):
+  # gitlab:
+  #   runner_tags:
+  #     resolve: [docker-internal]
+  #     android: [android-runner]
+  #     ios: [macos-runner]
+  #     notify: [docker-internal]
+  #   ca_cert_path: /etc/ssl/certs/corp-ca.crt
+  #   npm_registry: https://npm.company.internal
 
 versioning:
   version_strategy: project_file      # project_file | git_tag | custom_command | manual
