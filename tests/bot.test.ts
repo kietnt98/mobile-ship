@@ -37,6 +37,12 @@ function createMockCI(): CIProvider {
       pipelineUrl: `https://github.com/kietnt98/shop-demo/actions/runs/123?env=${params.env}`,
       message: 'Triggered',
     })),
+    triggerRelease: vi.fn(async () => ({
+      provider: 'github' as const,
+      triggered: true,
+      pipelineUrl: 'https://github.com/kietnt98/shop-demo/actions/runs/124',
+      message: 'Triggered release',
+    })),
     setSecret: vi.fn(async () => {}),
     listSecrets: vi.fn(async () => []),
     getRecentRuns: vi.fn(async () => [

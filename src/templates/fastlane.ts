@@ -102,6 +102,33 @@ ${buildStep}
       end
     end
   end
+
+  desc "Promote an existing signed Android build (.aab/.apk) to Google Play"
+  lane :release do
+    artifact_path = ENV["MOBSHIP_ARTIFACT_PATH"]
+    UI.user_error!("Missing MOBSHIP_ARTIFACT_PATH") if artifact_path.nil? || artifact_path.empty? || !File.exist?(artifact_path)
+
+    track = ENV["MOBSHIP_PLAY_TRACK"] || "internal"
+    rollout = ENV["MOBSHIP_PLAY_ROLLOUT"]
+    json_key = ENV["GOOGLE_PLAY_SERVICE_ACCOUNT_PATH"]
+    UI.user_error!("Missing GOOGLE_PLAY_SERVICE_ACCOUNT_PATH") if json_key.nil? || !File.exist?(json_key)
+
+    supply_opts = {
+      track: track,
+      json_key: json_key,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    }
+    if artifact_path.end_with?(".aab")
+      supply_opts[:aab] = artifact_path
+    else
+      supply_opts[:apk] = artifact_path
+    end
+    supply_opts[:rollout] = rollout if rollout && !rollout.empty? && rollout != "1.0" && rollout != "1"
+
+    upload_to_play_store(supply_opts)
+  end
 end
 `;
 }
@@ -199,6 +226,39 @@ ${buildStep}
       if ENV["GITHUB_OUTPUT"] && !ENV["GITHUB_OUTPUT"].empty?
         File.open(ENV["GITHUB_OUTPUT"], "a") { |f| f.puts("firebase_url=#{firebase_url}") }
       end
+    end
+  end
+
+  desc "Promote an existing signed iOS build (.ipa) to TestFlight or Apple App Store Review"
+  lane :release do
+    setup_ci if is_ci
+
+    if ENV["APP_STORE_CONNECT_API_KEY_ID"] && ENV["APP_STORE_CONNECT_API_KEY_PATH"] && File.exist?(ENV["APP_STORE_CONNECT_API_KEY_PATH"])
+      app_store_connect_api_key(
+        key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+        issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
+        key_filepath: ENV["APP_STORE_CONNECT_API_KEY_PATH"]
+      )
+    end
+
+    ipa_path = ENV["MOBSHIP_ARTIFACT_PATH"]
+    UI.user_error!("Missing MOBSHIP_ARTIFACT_PATH") if ipa_path.nil? || ipa_path.empty? || !File.exist?(ipa_path)
+
+    destination = ENV["MOBSHIP_IOS_DESTINATION"] || "testflight"
+    if destination == "appstore"
+      upload_to_app_store(
+        ipa: ipa_path,
+        submit_for_review: true,
+        automatic_release: false,
+        skip_screenshots: true,
+        skip_metadata: true,
+        force: true
+      )
+    else
+      upload_to_testflight(
+        ipa: ipa_path,
+        skip_waiting_for_build_processing: true
+      )
     end
   end
 end

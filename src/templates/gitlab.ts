@@ -225,6 +225,21 @@ ${cliBootstrap}
         --branch "$CI_COMMIT_REF_NAME" \\
         --commit "$CI_COMMIT_SHORT_SHA" \\
         --pipeline-url "$CI_PIPELINE_URL"
+
+mobship:track-review:
+  stage: notify
+  image: node:22-alpine
+${notifyTags}  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $MOBSHIP_ACTION == "track-review"'
+  cache:
+    key: "mobship-review-state"
+    paths:
+      - .mobship/review-state.json
+  before_script:
+    - apk add --no-cache git bash
+  script:
+${cliBootstrap}
+    - $MOBSHIP_BIN track-review --state-file .mobship/review-state.json --notify
 `;
 }
 

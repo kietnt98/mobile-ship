@@ -18,6 +18,16 @@ export interface TriggerBuildResult {
   message: string;
 }
 
+export interface TriggerReleaseParams {
+  branch: string;
+  buildId: string;
+  store: 'google-play' | 'app-store' | 'both';
+  playTrack?: string;
+  playRollout?: string;
+  iosDestination?: 'testflight' | 'appstore';
+  notes?: string;
+}
+
 export interface SetSecretOptions {
   masked?: boolean;
   protected?: boolean;
@@ -35,6 +45,7 @@ export interface PipelineRun {
 export interface CIProvider {
   readonly type: CIProviderType;
   triggerBuild(params: TriggerBuildParams): Promise<TriggerBuildResult>;
+  triggerRelease(params: TriggerReleaseParams): Promise<TriggerBuildResult>;
   setSecret(name: string, value: string, options?: SetSecretOptions): Promise<void>;
   listSecrets(): Promise<string[]>;
   getRecentRuns(limit?: number): Promise<PipelineRun[]>;

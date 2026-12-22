@@ -100,6 +100,13 @@ export function getRequiredSecrets(config: MobshipConfig): RequiredSecretSpec[] 
         description: 'Android signing key password',
         required: false,
       },
+      {
+        name: 'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON',
+        category: 'android_signing',
+        description: 'Google Play Console Service Account JSON (for Store release & review tracking)',
+        required: false,
+        isFile: true,
+      },
     );
   }
 

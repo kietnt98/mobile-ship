@@ -8,12 +8,15 @@ import { runDoctorCommand } from './commands/doctor.js';
 import { runEnvAddCommand, runEnvListCommand, runEnvRemoveCommand } from './commands/env.js';
 import { runInitCommand } from './commands/init.js';
 import { runNotifyCommand } from './commands/notify.js';
+import { runReleaseCommand } from './commands/release.js';
 import { runResolveBuildCommand } from './commands/resolve-build.js';
 import {
   runSecretsListCommand,
   runSecretsSetCommand,
   runSecretsSetupCommand,
 } from './commands/secrets.js';
+import { runStatusCommand } from './commands/status.js';
+import { runTrackReviewCommand } from './commands/track-review.js';
 import type { CIProviderType } from '../core/config/schema.js';
 import type { SemverBump } from '../core/versioning/resolver.js';
 import type { NotificationStatus } from '../providers/notify/types.js';
@@ -129,6 +132,49 @@ program
       notes: opts.notes,
       dryRun: opts.dryRun,
     });
+  });
+
+program
+  .command('release')
+  .description('Promote a previous build from Build Registry to Google Play / Apple App Store')
+  .option('--build-id <id>', 'Build ID from Build Registry (e.g. prod/1.2.0+45)')
+  .option('-s, --store <store>', 'Target store (google-play | app-store | both)')
+  .option('--track <track>', 'Google Play track (internal | alpha | beta | production)')
+  .option('--rollout <fraction>', 'Google Play rollout fraction (e.g. 0.1, 1.0)')
+  .option('--ios-destination <dest>', 'Apple destination (testflight | appstore)')
+  .option('-b, --branch <branch>', 'Git branch running the release workflow')
+  .option('-n, --notes <notes>', 'Optional store release notes')
+  .option('--dry-run', 'Preview release summary without triggering CI')
+  .action(async (opts) => {
+    await runReleaseCommand({
+      buildId: opts.buildId,
+      store: opts.store,
+      track: opts.track,
+      rollout: opts.rollout,
+      iosDestination: opts.iosDestination,
+      branch: opts.branch,
+      notes: opts.notes,
+      dryRun: opts.dryRun,
+    });
+  });
+
+program
+  .command('track-review')
+  .description('Poll App Store Connect & Google Play review statuses and notify Telegram/Discord on changes')
+  .option('--state-file <path>', 'Path to review state JSON file (default: .mobship/review-state.json)')
+  .option('--notify', 'Send Telegram / Discord notifications when status changes')
+  .action(async (opts: { stateFile?: string; notify?: boolean }) => {
+    await runTrackReviewCommand({
+      stateFile: opts.stateFile,
+      notify: opts.notify,
+    });
+  });
+
+program
+  .command('status')
+  .description('Show recent CI pipeline runs, builds in registry, and latest store review status')
+  .action(async () => {
+    await runStatusCommand();
   });
 
 program

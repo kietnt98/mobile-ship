@@ -15,6 +15,9 @@
 - [Dynamic Versioning (Đánh version động)](#dynamic-versioning-đánh-version-động)
 - [Dynamic Environments (Môi trường tùy biến)](#dynamic-environments-môi-trường-tùy-biến)
 - [Quản lý Secrets & Bảo mật](#quản-lý-secrets--bảo-mật)
+- [Đẩy bản build cũ lên Store (`mobship release`)](#đẩy-bản-build-cũ-lên-store-mobship-release)
+- [Theo dõi trạng thái Review tự động (`mobship track-review`)](#theo-dõi-trạng-thái-review-tự-động-mobship-track-review)
+- [ChatOps: Gõ lệnh build trực tiếp trên Telegram / Discord](#chatops-gõ-lệnh-build-trực-tiếp-trên-telegram--discord)
 - [Danh sách lệnh CLI](#danh-sách-lệnh-cli)
 - [Dự án mẫu (`examples/sample-flutter-app`)](#dự-án-mẫu-examplessample-flutter-app)
 - [Phát triển & Kiểm thử](#phát-triển--kiểm-thử)
@@ -41,6 +44,14 @@
 - **Quản lý Secrets an toàn (`mobship secrets setup`)**:
   - Tuyệt đối không commit token/key vào Git.
   - Hỗ trợ nhập trực tiếp token hoặc đường dẫn file `.json`, `.jks`, `.p8` ngay trên terminal -> tự mã hóa (libsodium sealed-box cho GitHub) và đẩy thẳng lên GitHub Actions Secrets / GitLab CI Variables.
+- **Promote bản build cũ lên Google Play / Apple App Store (`mobship release`)**:
+  - Đọc danh sách các bản build trước đó từ **Build Registry** (GitHub Releases / GitLab Package Registry) -> chọn bằng phím mũi tên để đẩy thẳng lên Store mà **không cần build lại từ đầu**.
+  - Hỗ trợ Google Play tracks (`internal`, `alpha`, `beta`, `production` + staged rollout) và Apple TestFlight / App Store Review.
+- **Theo dõi trạng thái Review tự động (`mobship track-review` & `mobship status`)**:
+  - Cron pipeline chạy định kỳ (mỗi 20 phút) gọi trực tiếp **App Store Connect API** & **Google Play Android Publisher API**.
+  - Tự động lưu state chống spam và gửi thông báo ngay khi trạng thái review thay đổi (**🟢 Approved / Live**, **🟡 In Review**, **🔴 Rejected / Halted**) qua Telegram / Discord.
+- **ChatOps Bot (`mobship bot`)**:
+  - Cho phép Dev/QA/PM gõ `/build dev android` (Telegram) hoặc `!build dev android` (Discord) ngay trong nhóm chat, hỗ trợ whitelist bảo mật, Multi-Project Bot, và sinh sẵn gói deploy 24/7 (Cloudflare Workers miễn phí & Docker).
 
 ---
 
@@ -361,8 +372,65 @@ Mọi token, keystore, service account được lưu trên **GitHub Actions Secr
 | `DISCORD_WEBHOOK_URL` | Khi bật Discord | Webhook URL của kênh Discord |
 | `ANDROID_KEYSTORE_BASE64` | Tùy chọn | File `.jks`/`.keystore` mã hóa base64 (CLI tự encode khi dùng `mobship secrets setup`) |
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Tùy chọn | Thông tin ký bản Android release |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Khi submit / track Google Play | Service Account JSON có quyền Release Manager trên Google Play Console |
 | `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY_P8` | Tùy chọn | App Store Connect API Key (file `.p8` tự encode base64 qua CLI) |
 | `MATCH_GIT_URL`, `MATCH_PASSWORD` | Tùy chọn | Dùng nếu dự án iOS quản lý cert qua Fastlane Match |
+
+---
+
+## Đẩy bản build cũ lên Store (`mobship release`)
+
+Thay vì phải build lại từ đầu mỗi khi submit app, `mobship` theo nguyên tắc **"Build Once, Promote Everywhere"**:
+
+### 1. Khai báo thông tin Store trong `.mobship.yml`
+```yaml
+stores:
+  android:
+    package_name: com.example.myapp
+    default_track: internal # internal | alpha | beta | production
+  ios:
+    bundle_id: com.example.myapp
+    app_id: "1234567890"    # Apple ID của app trong App Store Connect
+```
+
+### 2. Chọn bản build cũ & submit lên Store
+```bash
+# Chế độ tương tác: hiện danh sách bản build từ Build Registry để dùng phím mũi tên chọn
+mobship release
+
+# Hoặc truyền tham số trực tiếp
+mobship release --build-id prod/1.2.0+45 --store google-play --track production --rollout 0.1
+mobship release --build-id prod/1.2.0+45 --store app-store --ios-destination appstore
+mobship release --build-id prod/1.2.0+45 --store both --dry-run
+```
+
+**Luồng tự động trên CI (`mobship-release.yml`):**
+1. Tải đúng file `.aab` / `.apk` / `.ipa` đã ký từ Build Registry (GitHub Releases `mobship-build/<build_id>` hoặc GitLab Generic Package Registry).
+2. Chạy Fastlane `android release` (`upload_to_play_store`) và/hoặc `ios release` (`upload_to_testflight` / `upload_to_app_store` với `submit_for_review: true`).
+3. Gửi thông báo *"Đã submit lên Store"* qua Telegram / Discord.
+
+---
+
+## Theo dõi trạng thái Review tự động (`mobship track-review`)
+
+Sau khi submit app lên Store, bạn không cần F5 App Store Connect hay Google Play Console liên tục:
+
+- **GitHub Actions**: workflow `.github/workflows/mobship-review-tracker.yml` tự động chạy định kỳ **mỗi 20 phút** (lưu state qua `actions/cache@v4`, không làm rác lịch sử Git).
+- **GitLab CI**: tạo 1 **Scheduled Pipeline** (vd mỗi 20 phút) -> job `mobship:track-review` tự động chạy.
+- **Chạy thủ công bất kỳ lúc nào**:
+  ```bash
+  # Kiểm tra trạng thái review hiện tại và gửi Telegram/Discord nếu có thay đổi
+  mobship track-review --notify
+
+  # Xem tổng quan CI pipelines gần đây, Build Registry & trạng thái review mới nhất
+  mobship status
+  ```
+
+### Các trạng thái được theo dõi & thông báo (chống spam — chỉ báo khi đổi trạng thái)
+- **Apple App Store Connect API (ES256 JWT)**:
+  - `WAITING_FOR_REVIEW` (⏳) -> `IN_REVIEW` (🟡) -> `PENDING_DEVELOPER_RELEASE` / `READY_FOR_SALE` (🟢 Đã duyệt / Lên Store) hoặc `REJECTED` / `METADATA_REJECTED` (🔴 Bị từ chối).
+- **Google Play Android Publisher API v3 (RS256 OAuth2)**:
+  - Theo dõi trạng thái release từng track: `draft`, `inProgress` (🟡 đang rollout), `completed` (🚀 đã live), `halted` (🛑 bị dừng) kèm link mở nhanh Google Play Console.
 
 ---
 
@@ -375,6 +443,9 @@ Mọi token, keystore, service account được lưu trên **GitHub Actions Secr
 | `mobship auth login \| status` | Lưu và kiểm tra token GitHub / GitLab trên máy local |
 | `mobship secrets list \| setup` | Kiểm tra và đẩy secrets trực tiếp lên GitHub Actions / GitLab CI |
 | `mobship build [options]` | Trigger CI pipeline build -> Firebase App Distribution -> Telegram/Discord |
+| `mobship release [options]` | Chọn bản build cũ từ Build Registry để đẩy lên Google Play / Apple App Store |
+| `mobship track-review [--notify]` | Kiểm tra trạng thái review trên App Store Connect & Google Play, báo Telegram/Discord khi đổi trạng thái |
+| `mobship status` | Xem các CI pipeline gần đây, danh sách build trong Registry và trạng thái review mới nhất |
 | `mobship bot start` | Chạy ChatOps Bot lắng nghe lệnh `/build` (Telegram) & `!build` (Discord) qua Polling/Gateway |
 | `mobship bot webhook [--port 3000]` | Chạy HTTP Webhook Server cho Telegram / Discord ChatOps (VPS / Docker / Reverse Proxy) |
 | `mobship doctor [--test-notify]` | Kiểm tra config, CI files, auth, secrets, Firebase pre-flight (`--firebase-sa`, `--firebase-app-id`) và gửi tin nhắn test |
