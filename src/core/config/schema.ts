@@ -91,6 +91,23 @@ export const NotificationsConfigSchema = z.object({
 });
 export type NotificationsConfig = z.infer<typeof NotificationsConfigSchema>;
 
+export const BotConfigSchema = z.object({
+  prefix: z.string().min(1).default('!'),
+  allowed_user_ids: z.array(z.union([z.string(), z.number()]).transform(String)).default([]),
+  allowed_chat_ids: z.array(z.union([z.string(), z.number()]).transform(String)).default([]),
+  telegram: z
+    .object({
+      enabled: z.boolean().default(true),
+    })
+    .default({ enabled: true }),
+  discord: z
+    .object({
+      enabled: z.boolean().default(true),
+    })
+    .default({ enabled: true }),
+});
+export type BotConfig = z.infer<typeof BotConfigSchema>;
+
 export const StoresConfigSchema = z
   .object({
     android: z
@@ -148,6 +165,7 @@ export const MobshipConfigSchema = z.object({
       message: 'At least one environment must be configured',
     }),
   notifications: NotificationsConfigSchema.default({}),
+  bot: BotConfigSchema.optional(),
   stores: StoresConfigSchema,
 });
 

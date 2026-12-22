@@ -375,10 +375,47 @@ Mọi token, keystore, service account được lưu trên **GitHub Actions Secr
 | `mobship auth login \| status` | Lưu và kiểm tra token GitHub / GitLab trên máy local |
 | `mobship secrets list \| setup` | Kiểm tra và đẩy secrets trực tiếp lên GitHub Actions / GitLab CI |
 | `mobship build [options]` | Trigger CI pipeline build -> Firebase App Distribution -> Telegram/Discord |
+| `mobship bot start` | Chạy ChatOps Bot lắng nghe lệnh `/build` (Telegram) & `!build` (Discord) qua Polling/Gateway |
+| `mobship bot webhook [--port 3000]` | Chạy HTTP Webhook Server cho Telegram / Discord ChatOps (VPS / Docker / Reverse Proxy) |
 | `mobship doctor [--test-notify]` | Kiểm tra config, CI files, auth, secrets, Firebase pre-flight (`--firebase-sa`, `--firebase-app-id`) và gửi tin nhắn test |
 | `mobship auth login [--host <url>]` | Lưu token GitHub / GitLab SaaS / GitLab Enterprise theo từng host riêng biệt |
 | `mobship resolve-build [options]` | *(CI Helper)* Resolve cấu hình môi trường, version động và git changelog |
 | `mobship notify [options]` | *(CI Helper)* Gửi thông báo kết quả build & Release Notes tới Telegram / Discord |
+
+---
+
+## ChatOps: Gõ lệnh build trực tiếp trên Telegram / Discord
+
+Bạn có thể cho QA / PM / Dev gõ tin nhắn trực tiếp vào nhóm **Telegram** hoặc **Discord** để kích hoạt build mà không cần mở terminal:
+
+- **Telegram**: `/build dev android`, `/build uat all develop --bump patch`, `/envs`, `/status`, `/help`
+- **Discord**: `!build dev android`, `!build uat all --version 2.0.0`, `!envs`, `!status`, `!help`
+
+### 1. Cấu hình whitelist bảo mật trong `.mobship.yml` (khuyên dùng)
+```yaml
+bot:
+  prefix: "!"               # Prefix lệnh cho Discord
+  allowed_user_ids:         # Chỉ những user ID này mới được quyền trigger build
+    - "123456789"
+  allowed_chat_ids:         # Chỉ nhận lệnh từ các nhóm / channel này
+    - "-1009876543210"
+```
+
+### 2. Chạy Bot (2 chế độ)
+
+**Chế độ 1 — Long Polling / Gateway (chạy ngay trên máy, VPS hoặc Docker, không cần domain HTTPS):**
+```bash
+TELEGRAM_BOT_TOKEN="xxx" DISCORD_BOT_TOKEN="yyy" mobship bot start
+```
+*(Nếu dùng Discord Bot, nhớ bật **Message Content Intent** trong Discord Developer Portal -> Bot -> Privileged Gateway Intents).*
+
+**Chế độ 2 — HTTP Webhook Server (dùng với reverse proxy HTTPS / Cloudflare Tunnel):**
+```bash
+TELEGRAM_BOT_TOKEN="xxx" TELEGRAM_WEBHOOK_SECRET="my-secret" mobship bot webhook --port 3000
+```
+- `GET /health` — kiểm tra trạng thái server
+- `POST /webhook/telegram` — đăng ký với Telegram `setWebhook`
+- `POST /webhook/discord` — endpoint nhận lệnh Discord (hỗ trợ header `X-Mobship-Secret`)
 
 ---
 
