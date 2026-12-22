@@ -278,12 +278,16 @@ jobs:
           if [[ "$CLI_PKG" == github:* ]]; then
             REPO_SLUG="\${CLI_PKG#github:}"
             if [ -n "$MOBSHIP_CLI_TOKEN" ]; then
-              CLI_PKG="git+https://x-access-token:\${MOBSHIP_CLI_TOKEN}@github.com/\${REPO_SLUG}.git"
+              CLONE_URL="https://x-access-token:\${MOBSHIP_CLI_TOKEN}@github.com/\${REPO_SLUG}.git"
             else
-              CLI_PKG="git+https://github.com/\${REPO_SLUG}.git"
+              CLONE_URL="https://github.com/\${REPO_SLUG}.git"
             fi
+            (cd /tmp && rm -rf mobship-cli && git clone --depth 1 "$CLONE_URL" mobship-cli && cd mobship-cli && npm ci --no-audit --no-fund && npm run build)
+            MOBSHIP_BIN="node /tmp/mobship-cli/dist/cli/index.js"
+          else
+            MOBSHIP_BIN="npx --yes $CLI_PKG"
           fi
-          npx --yes "$CLI_PKG" resolve-build \\
+          $MOBSHIP_BIN resolve-build \\
             --env "\${{ inputs.env }}" \\
             --version "\${{ inputs.version }}" \\
             --build-number "\${{ inputs.build_number }}" \\
@@ -317,12 +321,16 @@ ${androidJob}${iosJob}
           if [[ "$CLI_PKG" == github:* ]]; then
             REPO_SLUG="\${CLI_PKG#github:}"
             if [ -n "$MOBSHIP_CLI_TOKEN" ]; then
-              CLI_PKG="git+https://x-access-token:\${MOBSHIP_CLI_TOKEN}@github.com/\${REPO_SLUG}.git"
+              CLONE_URL="https://x-access-token:\${MOBSHIP_CLI_TOKEN}@github.com/\${REPO_SLUG}.git"
             else
-              CLI_PKG="git+https://github.com/\${REPO_SLUG}.git"
+              CLONE_URL="https://github.com/\${REPO_SLUG}.git"
             fi
+            (cd /tmp && rm -rf mobship-cli && git clone --depth 1 "$CLONE_URL" mobship-cli && cd mobship-cli && npm ci --no-audit --no-fund && npm run build)
+            MOBSHIP_BIN="node /tmp/mobship-cli/dist/cli/index.js"
+          else
+            MOBSHIP_BIN="npx --yes $CLI_PKG"
           fi
-          npx --yes "$CLI_PKG" notify \\
+          $MOBSHIP_BIN notify \\
             --status "\${{ ${statusExpression} }}" \\
             --env "\${{ needs.resolve.outputs.env || inputs.env }}" \\
             --platform "\${{ inputs.platform }}" \\
