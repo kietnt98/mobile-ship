@@ -238,6 +238,26 @@ Mỗi dự án mobile có thể chọn cách đánh `versionName` và `buildNumb
 | `custom_command` | Cả hai | Chạy script riêng của project (nhận env `MOBSHIP_ENV`), đọc output dạng `1.2.3+45` hoặc JSON `{"versionName":"1.2.3","buildNumber":45}` |
 | `manual` | Cả hai | Dùng `default_version` hoặc truyền trực tiếp qua `--version` / `--build-number` |
 
+#### Dynamic Version Rules (`auto_bump`, `format`, `auto_tag`)
+Bạn chỉ cần khai báo rule trong `.mobship.yml` — mỗi lần build tool sẽ tự nâng và định dạng version theo rule (có thể override riêng theo từng môi trường):
+
+```yaml
+versioning:
+  version_strategy: git_tag          # Đọc mốc version từ git tag gần nhất
+  auto_bump: conventional            # none | patch | minor | major | conventional (tự nâng theo git commit)
+  format: "{major}.{minor}.{patch}"  # Biến hỗ trợ: {major}, {minor}, {patch}, {YYYY}, {YY}, {MM}, {DD}, {run}, {build}, {env}, {branch}, {sha}
+  build_number_strategy: ci_run
+  auto_tag: true                     # Tự động tạo & push git tag sau khi build thành công
+  tag_format: "{env}/v{version}+{build}"
+
+environments:
+  dev:
+    version_format: "{YYYY}.{MM}.{DD}.{run}-{env}" # Override format CalVer riêng cho dev
+    auto_bump: none
+  prod:
+    auto_bump: conventional                        # Tự nâng SemVer theo Conventional Commits
+```
+
 ---
 
 ## Dynamic Environments (Môi trường tùy biến)

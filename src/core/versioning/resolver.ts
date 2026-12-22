@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, execSync } from 'node:child_process';
 import YAML from 'yaml';
-import type { MobshipConfig, ProjectType } from '../config/schema.js';
+import type { AutoBumpStrategy, MobshipConfig, ProjectType } from '../config/schema.js';
 
 export type SemverBump = 'major' | 'minor' | 'patch';
 
@@ -13,6 +13,8 @@ export interface ResolveVersionOptions {
   overrideBuildNumber?: string | number;
   bump?: SemverBump;
   envVars?: NodeJS.ProcessEnv;
+  commits?: string[];
+  now?: Date;
 }
 
 export interface ResolvedVersion {
@@ -20,18 +22,25 @@ export interface ResolvedVersion {
   versionName: string;
   buildNumber: string;
   fullVersion: string;
+  tagName: string;
+  autoTag: boolean;
+}
+
+export function parseSemverParts(version: string): { major: number; minor: number; patch: number } {
+  const clean = version.split('-')[0].split('+')[0].replace(/^v/i, '');
+  const parts = clean.split('.').map((p) => Number.parseInt(p, 10));
+  if (parts.length < 2 || parts.some((n) => Number.isNaN(n))) {
+    throw new Error(`Cannot parse non-semver version "${version}"`);
+  }
+  return {
+    major: parts[0] ?? 0,
+    minor: parts[1] ?? 0,
+    patch: parts[2] ?? 0,
+  };
 }
 
 export function bumpSemver(version: string, bump: SemverBump): string {
-  const clean = version.split('-')[0].split('+')[0];
-  const parts = clean.split('.').map((p) => Number.parseInt(p, 10));
-  if (parts.length < 2 || parts.some((n) => Number.isNaN(n))) {
-    throw new Error(`Cannot bump non-semver version "${version}"`);
-  }
-  const major = parts[0] ?? 0;
-  const minor = parts[1] ?? 0;
-  const patch = parts[2] ?? 0;
-
+  const { major, minor, patch } = parseSemverParts(version);
   switch (bump) {
     case 'major':
       return `${major + 1}.0.0`;
@@ -40,6 +49,93 @@ export function bumpSemver(version: string, bump: SemverBump): string {
     case 'patch':
       return `${major}.${minor}.${patch + 1}`;
   }
+}
+
+export function detectConventionalBump(commitMessages: string[]): SemverBump | undefined {
+  if (commitMessages.length === 0) return undefined;
+
+  let detected: SemverBump | undefined;
+  for (const msg of commitMessages) {
+    const trimmed = msg.trim();
+    if (!trimmed) continue;
+
+    if (
+      /^[a-zA-Z]+(\([^)]+\))?!:/.test(trimmed) ||
+      /BREAKING[ -]CHANGE:/i.test(trimmed)
+    ) {
+      return 'major';
+    }
+    if (/^feat(\([^)]+\))?:/i.test(trimmed)) {
+      detected = 'minor';
+    } else if (!detected) {
+      detected = 'patch';
+    }
+  }
+
+  return detected;
+}
+
+function getCommitMessagesSinceLastTag(cwd: string): string[] {
+  let rangeArgs: string[] = [];
+  try {
+    const latestTag = execFileSync('git', ['describe', '--tags', '--abbrev=0'], {
+      cwd,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (latestTag) {
+      rangeArgs = [`${latestTag}..HEAD`];
+    }
+  } catch {
+    // No tags yet
+  }
+
+  try {
+    const raw = execFileSync(
+      'git',
+      ['log', ...rangeArgs, '-n', '50', '--no-merges', '--pretty=format:%s%n%b%x1e'],
+      {
+        cwd,
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+    return raw
+      .split('\x1e')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function getGitShortMeta(cwd: string): { branch: string; sha: string } {
+  const run = (args: string[], fallback: string) => {
+    try {
+      return (
+        execFileSync('git', args, {
+          cwd,
+          encoding: 'utf-8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }).trim() || fallback
+      );
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    branch: run(['rev-parse', '--abbrev-ref', 'HEAD'], 'main'),
+    sha: run(['rev-parse', '--short', 'HEAD'], '0000000'),
+  };
+}
+
+export function applyTemplateFormat(
+  template: string,
+  tokens: Record<string, string>,
+): string {
+  return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) =>
+    key in tokens ? tokens[key] : match,
+  );
 }
 
 export function readVersionFromProjectFile(
@@ -106,18 +202,24 @@ export function readVersionFromProjectFile(
   return {};
 }
 
-function readVersionFromGitTag(cwd: string, tagPrefix: string): string | undefined {
-  try {
-    const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', `${tagPrefix}*`], {
-      cwd,
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    if (!tag) return undefined;
-    return tag.startsWith(tagPrefix) ? tag.slice(tagPrefix.length) : tag;
-  } catch {
-    return undefined;
+function readVersionFromGitTag(cwd: string, tagPrefix: string, envName: string): string | undefined {
+  const patterns = [`${envName}/${tagPrefix}*`, `${tagPrefix}*`];
+  for (const pattern of patterns) {
+    try {
+      const tag = execFileSync('git', ['describe', '--tags', '--abbrev=0', '--match', pattern], {
+        cwd,
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      if (!tag) continue;
+      const semverMatch = tag.match(/(\d+\.\d+\.\d+)/);
+      if (semverMatch) return semverMatch[1];
+      return tag.startsWith(tagPrefix) ? tag.slice(tagPrefix.length) : tag;
+    } catch {
+      // try next pattern
+    }
   }
+  return undefined;
 }
 
 function getGitCommitCount(cwd: string): number {
@@ -146,7 +248,6 @@ function runCustomVersionCommand(
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 
-  // Support JSON output: { "versionName": "1.2.3", "buildNumber": "45" }
   if (output.startsWith('{')) {
     const parsed = JSON.parse(output) as {
       versionName?: string;
@@ -165,14 +266,12 @@ function runCustomVersionCommand(
     };
   }
 
-  // Support "1.2.3+45" or "1.2.3"
   const [ver, build] = output.split('+');
   return { versionName: ver?.trim(), buildNumber: build?.trim() };
 }
 
 function formatTimestampBuildNumber(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  // YYMMDDHHmm fits safely in Android 32-bit int versionCode (max 2,147,483,647)
   const yy = String(date.getUTCFullYear()).slice(-2);
   return `${yy}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}`;
 }
@@ -183,6 +282,7 @@ export function resolveVersion(
 ): ResolvedVersion {
   const cwd = options.cwd ?? process.cwd();
   const envVars = options.envVars ?? process.env;
+  const now = options.now ?? new Date();
   const { versioning, project } = config;
   const envConfig = config.environments[options.envName];
 
@@ -212,6 +312,8 @@ export function resolveVersion(
 
   // 1. Resolve baseVersion
   let baseVersion = options.overrideVersion?.trim();
+  const isManualOverride = Boolean(baseVersion);
+
   if (!baseVersion) {
     switch (versioning.version_strategy) {
       case 'project_file':
@@ -219,7 +321,8 @@ export function resolveVersion(
         break;
       case 'git_tag':
         baseVersion =
-          readVersionFromGitTag(cwd, versioning.tag_prefix) ?? versioning.default_version;
+          readVersionFromGitTag(cwd, versioning.tag_prefix, options.envName) ??
+          versioning.default_version;
         break;
       case 'custom_command':
         baseVersion = getCustom().versionName ?? versioning.default_version;
@@ -230,11 +333,26 @@ export function resolveVersion(
     }
   }
 
-  if (options.bump) {
-    baseVersion = bumpSemver(baseVersion, options.bump);
+  // 2. Apply explicit --bump OR declarative auto_bump rule (env override > global)
+  if (!isManualOverride) {
+    let effectiveBump: SemverBump | undefined = options.bump;
+    if (!effectiveBump) {
+      const autoBump: AutoBumpStrategy = envConfig?.auto_bump ?? versioning.auto_bump ?? 'none';
+      if (autoBump === 'major' || autoBump === 'minor' || autoBump === 'patch') {
+        effectiveBump = autoBump;
+      } else if (autoBump === 'conventional') {
+        const commits = options.commits ?? getCommitMessagesSinceLastTag(cwd);
+        effectiveBump = detectConventionalBump(commits);
+      }
+    }
+
+    if (effectiveBump) {
+      baseVersion = bumpSemver(baseVersion, effectiveBump);
+    }
   }
 
-  // 2. Resolve buildNumber
+  // 3. Resolve buildNumber
+  const ciRunRaw = envVars.GITHUB_RUN_NUMBER ?? envVars.CI_PIPELINE_IID ?? '1';
   let buildNumber =
     options.overrideBuildNumber !== undefined && String(options.overrideBuildNumber).trim() !== ''
       ? String(options.overrideBuildNumber).trim()
@@ -248,13 +366,12 @@ export function resolveVersion(
         break;
       }
       case 'ci_run': {
-        const ciNum = envVars.GITHUB_RUN_NUMBER ?? envVars.CI_PIPELINE_IID ?? '1';
-        const parsed = Number.parseInt(ciNum, 10);
+        const parsed = Number.parseInt(ciRunRaw, 10);
         buildNumber = String((Number.isNaN(parsed) ? 1 : parsed) + versioning.build_number_offset);
         break;
       }
       case 'timestamp': {
-        buildNumber = formatTimestampBuildNumber();
+        buildNumber = formatTimestampBuildNumber(now);
         break;
       }
       case 'git_commit_count': {
@@ -272,13 +389,59 @@ export function resolveVersion(
     }
   }
 
+  // 4. Apply declarative format template (env.version_format > versioning.format)
+  const formatTemplate = envConfig?.version_format ?? versioning.format;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const gitMeta = getGitShortMeta(cwd);
+
+  let semverTokens = { major: '0', minor: '0', patch: '0' };
+  try {
+    const parsed = parseSemverParts(baseVersion);
+    semverTokens = {
+      major: String(parsed.major),
+      minor: String(parsed.minor),
+      patch: String(parsed.patch),
+    };
+  } catch {
+    // non-semver baseVersion is still allowed with custom formats
+  }
+
+  const tokens: Record<string, string> = {
+    ...semverTokens,
+    version: baseVersion,
+    build: buildNumber,
+    run: ciRunRaw,
+    env: options.envName,
+    branch: gitMeta.branch.replace(/[^a-zA-Z0-9._-]/g, '-'),
+    sha: gitMeta.sha,
+    YYYY: String(now.getUTCFullYear()),
+    YY: String(now.getUTCFullYear()).slice(-2),
+    MM: pad(now.getUTCMonth() + 1),
+    DD: pad(now.getUTCDate()),
+  };
+
+  let versionName =
+    !isManualOverride && formatTemplate
+      ? applyTemplateFormat(formatTemplate, tokens)
+      : baseVersion;
+
   const suffix = envConfig?.version_suffix ?? '';
-  const versionName = suffix && !baseVersion.endsWith(suffix) ? `${baseVersion}${suffix}` : baseVersion;
+  const formatHasEnv = Boolean(formatTemplate && formatTemplate.includes('{env}'));
+  if (suffix && !formatHasEnv && !versionName.endsWith(suffix)) {
+    versionName = `${versionName}${suffix}`;
+  }
+
+  const tagName = applyTemplateFormat(versioning.tag_format ?? '{env}/v{version}+{build}', {
+    ...tokens,
+    version: versionName,
+  });
 
   return {
     baseVersion,
     versionName,
     buildNumber,
     fullVersion: `${versionName}+${buildNumber}`,
+    tagName,
+    autoTag: versioning.auto_tag ?? false,
   };
 }

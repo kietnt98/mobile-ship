@@ -4,7 +4,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatChangelog, parseCommitSubject } from '../src/core/changelog/generator.js';
 import { MobshipConfigSchema } from '../src/core/config/schema.js';
-import { bumpSemver, resolveVersion } from '../src/core/versioning/resolver.js';
+import {
+  bumpSemver,
+  detectConventionalBump,
+  resolveVersion,
+} from '../src/core/versioning/resolver.js';
 
 const tempDirs: string[] = [];
 
@@ -44,11 +48,13 @@ describe('Dynamic Versioning Resolver', () => {
       envName: 'uat',
       envVars: { GITHUB_RUN_NUMBER: '42' },
     });
-    expect(uatVer).toEqual({
+    expect(uatVer).toMatchObject({
       baseVersion: '2.3.1',
       versionName: '2.3.1-uat',
       buildNumber: '142',
       fullVersion: '2.3.1-uat+142',
+      tagName: 'uat/v2.3.1-uat+142',
+      autoTag: false,
     });
 
     const bumpedProd = resolveVersion(config, {
@@ -57,7 +63,7 @@ describe('Dynamic Versioning Resolver', () => {
       bump: 'minor',
       envVars: { CI_PIPELINE_IID: '7' },
     });
-    expect(bumpedProd).toEqual({
+    expect(bumpedProd).toMatchObject({
       baseVersion: '2.4.0',
       versionName: '2.4.0',
       buildNumber: '107',
@@ -108,6 +114,70 @@ describe('Dynamic Versioning Resolver', () => {
     expect(bumpSemver('1.2.3', 'patch')).toBe('1.2.4');
     expect(bumpSemver('1.2.3', 'minor')).toBe('1.3.0');
     expect(bumpSemver('1.2.3', 'major')).toBe('2.0.0');
+  });
+
+  it('supports declarative auto_bump (conventional & fixed) and format templates per env', () => {
+    const dir = createTempDir();
+    fs.writeFileSync(path.join(dir, 'pubspec.yaml'), 'name: app\nversion: 1.2.3+1\n');
+
+    expect(detectConventionalBump(['fix: typo'])).toBe('patch');
+    expect(detectConventionalBump(['fix: typo', 'feat(auth): login'])).toBe('minor');
+    expect(detectConventionalBump(['feat!: new api'])).toBe('major');
+
+    const config = MobshipConfigSchema.parse({
+      project: { name: 'app', type: 'flutter', platforms: ['android'] },
+      ci: { provider: 'github', repository: 'org/app' },
+      versioning: {
+        version_strategy: 'project_file',
+        build_number_strategy: 'ci_run',
+        auto_bump: 'conventional',
+        format: '{major}.{minor}.{patch}',
+        auto_tag: true,
+        tag_format: '{env}/v{version}+{build}',
+      },
+      environments: {
+        dev: {
+          version_format: '{YYYY}.{MM}.{DD}.{run}-{env}',
+          auto_bump: 'none',
+        },
+        qa: {
+          auto_bump: 'patch',
+          version_suffix: '-qa',
+        },
+        prod: {},
+      },
+    });
+
+    const fixedDate = new Date('2026-12-22T10:00:00Z');
+
+    // dev uses CalVer format override
+    const devRes = resolveVersion(config, {
+      cwd: dir,
+      envName: 'dev',
+      now: fixedDate,
+      envVars: { GITHUB_RUN_NUMBER: '9' },
+    });
+    expect(devRes.versionName).toBe('2026.12.22.9-dev');
+    expect(devRes.tagName).toBe('dev/v2026.12.22.9-dev+9');
+    expect(devRes.autoTag).toBe(true);
+
+    // qa uses per-env auto_bump: patch + version_suffix
+    const qaRes = resolveVersion(config, {
+      cwd: dir,
+      envName: 'qa',
+      envVars: { GITHUB_RUN_NUMBER: '9' },
+    });
+    expect(qaRes.versionName).toBe('1.2.4-qa');
+
+    // prod uses global auto_bump: conventional (with a feat commit -> minor bump 1.2.3 -> 1.3.0)
+    const prodRes = resolveVersion(config, {
+      cwd: dir,
+      envName: 'prod',
+      commits: ['fix: minor bug', 'feat(pay): add Apple Pay'],
+      envVars: { GITHUB_RUN_NUMBER: '9' },
+    });
+    expect(prodRes.versionName).toBe('1.3.0');
+    expect(prodRes.tagName).toBe('prod/v1.3.0+9');
   });
 });
 

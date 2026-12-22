@@ -21,6 +21,8 @@ export interface ResolvedBuildContext {
   version_name: string;
   build_number: string;
   full_version: string;
+  auto_tag: string;
+  tag_name: string;
   android_flavor: string;
   ios_scheme: string;
   ios_export_method: string;
@@ -60,6 +62,8 @@ export function resolveBuildContext(options: ResolveBuildOptions): ResolvedBuild
     version_name: resolvedVersion.versionName,
     build_number: resolvedVersion.buildNumber,
     full_version: resolvedVersion.fullVersion,
+    auto_tag: String(resolvedVersion.autoTag),
+    tag_name: resolvedVersion.tagName,
     android_flavor: env.android_flavor ?? '',
     ios_scheme: env.ios_scheme ?? '',
     ios_export_method: env.ios_export_method ?? 'ad-hoc',
@@ -101,6 +105,8 @@ function writeDotenvOutput(ctx: ResolvedBuildContext, filePath: string): void {
     `MOBSHIP_ENV=${ctx.env}`,
     `MOBSHIP_VERSION_NAME=${ctx.version_name}`,
     `MOBSHIP_BUILD_NUMBER=${ctx.build_number}`,
+    `MOBSHIP_AUTO_TAG=${ctx.auto_tag}`,
+    `MOBSHIP_TAG_NAME=${ctx.tag_name}`,
     `MOBSHIP_ANDROID_FLAVOR=${ctx.android_flavor}`,
     `MOBSHIP_IOS_SCHEME=${ctx.ios_scheme}`,
     `MOBSHIP_IOS_EXPORT_METHOD=${ctx.ios_export_method}`,

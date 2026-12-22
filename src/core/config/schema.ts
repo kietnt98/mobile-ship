@@ -27,6 +27,15 @@ export const BuildNumberStrategySchema = z.enum([
 ]);
 export type BuildNumberStrategy = z.infer<typeof BuildNumberStrategySchema>;
 
+export const AutoBumpStrategySchema = z.enum([
+  'none',
+  'patch',
+  'minor',
+  'major',
+  'conventional',
+]);
+export type AutoBumpStrategy = z.infer<typeof AutoBumpStrategySchema>;
+
 export const IosExportMethodSchema = z.enum([
   'ad-hoc',
   'development',
@@ -39,6 +48,8 @@ export const EnvironmentConfigSchema = z.object({
   ios_scheme: z.string().optional(),
   ios_export_method: IosExportMethodSchema.default('ad-hoc'),
   version_suffix: z.string().optional(),
+  version_format: z.string().optional(),
+  auto_bump: AutoBumpStrategySchema.optional(),
   dart_define_file: z.string().optional(),
   build_args: z.array(z.string()).default([]),
   firebase_android_app_id: z.string().optional(),
@@ -54,6 +65,10 @@ export const VersioningConfigSchema = z.object({
   version_strategy: VersionStrategySchema.default('project_file'),
   build_number_strategy: BuildNumberStrategySchema.default('ci_run'),
   build_number_offset: z.number().int().nonnegative().default(0),
+  auto_bump: AutoBumpStrategySchema.default('none'),
+  format: z.string().optional(),
+  auto_tag: z.boolean().default(false),
+  tag_format: z.string().default('{env}/v{version}+{build}'),
   tag_prefix: z.string().default('v'),
   command: z.string().optional(),
   default_version: z.string().default('1.0.0'),
