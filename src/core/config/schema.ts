@@ -106,6 +106,7 @@ export const MobshipConfigSchema = z.object({
     repository: z.string().min(1, 'Repository (e.g. owner/repo) is required'),
     host: z.string().url().optional(),
     default_branch: z.string().default('main'),
+    cli_package: z.string().default('github:kietnt98/mobile-ship'),
   }),
   versioning: VersioningConfigSchema.default({}),
   environments: z

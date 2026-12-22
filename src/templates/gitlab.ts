@@ -4,6 +4,7 @@ export function renderGitLabCiConfig(config: MobshipConfig): string {
   const hasAndroid = config.project.platforms.includes('android');
   const hasIos = config.project.platforms.includes('ios');
   const isFlutter = config.project.type === 'flutter';
+  const cliPackage = config.ci.cli_package ?? 'github:kietnt98/mobile-ship';
   const defaultEnv = Object.keys(config.environments)[0] ?? 'dev';
 
   const androidJob = hasAndroid
@@ -84,7 +85,7 @@ mobship:resolve:
     - apk add --no-cache git
   script:
     - |
-      npx --yes mobship resolve-build \\
+      npx --yes ${cliPackage} resolve-build \\
         --env "$MOBSHIP_ENV" \\
         --version "$MOBSHIP_VERSION" \\
         --build-number "$MOBSHIP_BUILD_NUMBER" \\
@@ -103,7 +104,7 @@ mobship:notify:success:
     - if: '$MOBSHIP_ACTION == "build"'
   script:
     - |
-      npx --yes mobship notify \\
+      npx --yes ${cliPackage} notify \\
         --status success \\
         --env "$MOBSHIP_ENV" \\
         --platform "$MOBSHIP_PLATFORM" \\
@@ -121,7 +122,7 @@ mobship:notify:failure:
     - if: '$MOBSHIP_ACTION == "build"'
   script:
     - |
-      npx --yes mobship notify \\
+      npx --yes ${cliPackage} notify \\
         --status failure \\
         --env "$MOBSHIP_ENV" \\
         --platform "$MOBSHIP_PLATFORM" \\

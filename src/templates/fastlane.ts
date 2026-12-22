@@ -50,7 +50,7 @@ function renderAndroidPlatformBlock(
     cmd += ["--dart-define-from-file=#{dart_define_file}"] if dart_define_file && !dart_define_file.empty?
 
     sh("cd .. && #{cmd.join(' ')}")
-    apk_path = Dir.glob("../build/app/outputs/flutter-apk/*release*.apk").max_by { |f| File.mtime(f) }
+    apk_path = Dir.glob(File.expand_path("../build/app/outputs/flutter-apk/*release*.apk")).max_by { |f| File.mtime(f) }
     UI.user_error!("No APK found after flutter build") unless apk_path`
       : `    flavor = ENV["MOBSHIP_ANDROID_FLAVOR"] || ""
     version_name = ENV["MOBSHIP_VERSION_NAME"]
@@ -116,7 +116,7 @@ function renderIosPlatformBlock(
     cmd += ["--dart-define-from-file=#{dart_define_file}"] if dart_define_file && !dart_define_file.empty?
 
     sh("cd .. && #{cmd.join(' ')}")
-    ipa_path = Dir.glob("../build/ios/ipa/*.ipa").max_by { |f| File.mtime(f) }
+    ipa_path = Dir.glob(File.expand_path("../build/ios/ipa/*.ipa")).max_by { |f| File.mtime(f) }
     UI.user_error!("No IPA found after flutter build ipa") unless ipa_path`
       : `    scheme = ENV["MOBSHIP_IOS_SCHEME"]
     export_method = ENV["MOBSHIP_IOS_EXPORT_METHOD"] || "ad-hoc"

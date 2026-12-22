@@ -19,6 +19,7 @@
   "scripts": {
     "dev": "tsx src/cli/index.ts",
     "build": "tsc",
+    "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

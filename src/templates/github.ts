@@ -5,6 +5,7 @@ export function renderGitHubBuildWorkflow(config: MobshipConfig): string {
   const hasAndroid = config.project.platforms.includes('android');
   const hasIos = config.project.platforms.includes('ios');
   const isFlutter = config.project.type === 'flutter';
+  const cliPackage = config.ci.cli_package ?? 'github:kietnt98/mobile-ship';
   const envNames = Object.keys(config.environments);
   const defaultEnv = envNames[0] ?? 'dev';
 
@@ -271,7 +272,7 @@ jobs:
       - name: Resolve environment, version & release notes
         id: resolve
         run: |
-          npx --yes mobship resolve-build \\
+          npx --yes ${cliPackage} resolve-build \\
             --env "\${{ inputs.env }}" \\
             --version "\${{ inputs.version }}" \\
             --build-number "\${{ inputs.build_number }}" \\
@@ -300,7 +301,7 @@ ${androidJob}${iosJob}
           DISCORD_WEBHOOK_URL: \${{ secrets.DISCORD_WEBHOOK_URL }}
           MOBSHIP_RELEASE_NOTES: \${{ needs.resolve.outputs.release_notes }}
         run: |
-          npx --yes mobship notify \\
+          npx --yes ${cliPackage} notify \\
             --status "\${{ ${statusExpression} }}" \\
             --env "\${{ needs.resolve.outputs.env }}" \\
             --platform "\${{ inputs.platform }}" \\

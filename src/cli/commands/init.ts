@@ -49,6 +49,7 @@ export function buildDefaultConfig(cwd = process.cwd()): MobshipConfig {
       repository,
       host: detectedGit.host,
       default_branch: detectedGit.currentBranch || 'main',
+      cli_package: 'github:kietnt98/mobile-ship',
     },
     versioning: {
       version_strategy: 'project_file',
@@ -317,6 +318,7 @@ export async function runInitCommand(options: InitCommandOptions = {}): Promise<
       repository: repository.trim(),
       host: detectedGit.host,
       default_branch: defaultBranch.trim() || 'main',
+      cli_package: 'github:kietnt98/mobile-ship',
     },
     versioning: {
       version_strategy: versionStrategy,
