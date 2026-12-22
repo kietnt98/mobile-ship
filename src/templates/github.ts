@@ -43,6 +43,8 @@ export function renderGitHubBuildWorkflow(config: MobshipConfig): string {
     needs: [resolve]
     if: inputs.platform == 'all' || inputs.platform == 'android'
     runs-on: ubuntu-latest
+    outputs:
+      firebase_url: \${{ steps.distribute.outputs.firebase_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,6 +54,16 @@ export function renderGitHubBuildWorkflow(config: MobshipConfig): string {
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: \${{ runner.os }}-gradle-\${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            \${{ runner.os }}-gradle-
 ${
   isFlutter
     ? `
@@ -83,6 +95,7 @@ ${
           fi
 
       - name: Build & Upload to Firebase App Distribution
+        id: distribute
         env:
           MOBSHIP_ENV: \${{ needs.resolve.outputs.env }}
           MOBSHIP_VERSION_NAME: \${{ needs.resolve.outputs.version_name }}
@@ -127,6 +140,8 @@ ${androidSecretMappings}
     needs: [resolve]
     if: inputs.platform == 'all' || inputs.platform == 'ios'
     runs-on: macos-latest
+    outputs:
+      firebase_url: \${{ steps.distribute.outputs.firebase_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -161,6 +176,7 @@ ${
           fi
 
       - name: Build & Upload to Firebase App Distribution
+        id: distribute
         env:
           MOBSHIP_ENV: \${{ needs.resolve.outputs.env }}
           MOBSHIP_VERSION_NAME: \${{ needs.resolve.outputs.version_name }}
@@ -272,7 +288,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Resolve environment, version & release notes
         id: resolve
@@ -312,7 +328,7 @@ ${androidJob}${iosJob}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Create & push auto Git tag (if enabled)
         if: \${{ needs.resolve.outputs.auto_tag == 'true' && (${statusExpression}) == 'success' }}
@@ -351,6 +367,7 @@ ${androidJob}${iosJob}
             --build-number "\${{ needs.resolve.outputs.build_number || '0' }}" \\
             --branch "\${{ github.ref_name }}" \\
             --commit "\${{ github.sha }}" \\
+            --firebase-url "\${{ ${hasAndroid && hasIos ? 'needs.build-android.outputs.firebase_url || needs.build-ios.outputs.firebase_url' : hasAndroid ? 'needs.build-android.outputs.firebase_url' : 'needs.build-ios.outputs.firebase_url'} }}" \\
             --pipeline-url "\${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}"
 `;
 }

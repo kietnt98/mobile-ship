@@ -4,12 +4,18 @@ import pc from 'picocolors';
 import { resolveProviderToken } from '../../core/auth/store.js';
 import { loadConfig } from '../../core/config/loader.js';
 import { detectGitInfo } from '../../core/detectors/git.js';
+import {
+  checkFirebasePreFlight,
+  extractProjectNumberFromAppId,
+} from '../../core/firebase/validator.js';
 import { createCIProvider } from '../../providers/ci/factory.js';
 import { dispatchNotifications } from '../../providers/notify/dispatcher.js';
 import { getRequiredSecrets } from '../../templates/secrets-checklist.js';
 
 export async function runDoctorCommand(options: {
   testNotify?: boolean;
+  firebaseSa?: string;
+  firebaseAppId?: string;
   cwd?: string;
 } = {}): Promise<void> {
   const cwd = options.cwd ?? process.cwd();
@@ -57,7 +63,7 @@ export async function runDoctorCommand(options: {
   }
 
   // 4. Check Auth & CI Secrets
-  const { token, source } = resolveProviderToken(config.ci.provider);
+  const { token, source } = resolveProviderToken(config.ci.provider, config.ci.host);
   if (!token) {
     console.log(
       pc.yellow(
@@ -90,7 +96,55 @@ export async function runDoctorCommand(options: {
     }
   }
 
-  // 5. Optional test notification
+  // 5. Optional Firebase App Distribution Pre-Flight Check
+  const saSource =
+    options.firebaseSa ??
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON ??
+    process.env.GOOGLE_APPLICATION_CREDENTIALS;
+
+  if (saSource) {
+    let saRaw = saSource;
+    const resolvedSaPath = path.resolve(cwd, saSource);
+    if (fs.existsSync(resolvedSaPath) && fs.statSync(resolvedSaPath).isFile()) {
+      saRaw = fs.readFileSync(resolvedSaPath, 'utf-8');
+    }
+
+    const firstAppId =
+      options.firebaseAppId ??
+      Object.values(config.environments)
+        .map((e) => e.firebase_android_app_id ?? e.firebase_ios_app_id)
+        .find(Boolean);
+
+    const projectNumber = firstAppId ? extractProjectNumberFromAppId(firstAppId) : null;
+    const allGroups = Array.from(
+      new Set(Object.values(config.environments).flatMap((e) => e.firebase_groups)),
+    );
+
+    if (!projectNumber) {
+      console.log(
+        pc.yellow(
+          '⚠ Skipping Firebase API group check: pass --firebase-app-id "1:<projectNumber>:android:..." to verify IAM permissions & tester groups.',
+        ),
+      );
+    } else {
+      const fbResult = await checkFirebasePreFlight({
+        serviceAccountRaw: saRaw,
+        projectNumber,
+        expectedGroups: allGroups,
+      });
+      if (fbResult.ok) {
+        console.log(
+          pc.green(`✔ Firebase App Distribution pre-flight passed`) +
+            pc.dim(` (project: ${fbResult.projectId}, groups: ${fbResult.existingGroups.join(', ')})`),
+        );
+      } else {
+        console.log(pc.red(`✖ Firebase pre-flight failed: ${fbResult.error}`));
+        process.exitCode = 1;
+      }
+    }
+  }
+
+  // 6. Optional test notification
   if (options.testNotify) {
     console.log('\nSending test notification...');
     const results = await dispatchNotifications(config, {

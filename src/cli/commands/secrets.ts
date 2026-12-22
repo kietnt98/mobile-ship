@@ -4,12 +4,13 @@ import * as p from '@clack/prompts';
 import pc from 'picocolors';
 import { resolveProviderToken } from '../../core/auth/store.js';
 import { loadConfig } from '../../core/config/loader.js';
+import { validateServiceAccountJson } from '../../core/firebase/validator.js';
 import { createCIProvider } from '../../providers/ci/factory.js';
 import { getRequiredSecrets } from '../../templates/secrets-checklist.js';
 
 export async function runSecretsListCommand(cwd = process.cwd()): Promise<void> {
   const config = loadConfig(cwd);
-  const { token } = resolveProviderToken(config.ci.provider);
+  const { token } = resolveProviderToken(config.ci.provider, config.ci.host);
   const required = getRequiredSecrets(config);
 
   let existing = new Set<string>();
@@ -40,7 +41,7 @@ export async function runSecretsListCommand(cwd = process.cwd()): Promise<void> 
 
 export async function runSecretsSetupCommand(cwd = process.cwd()): Promise<void> {
   const config = loadConfig(cwd);
-  const { token } = resolveProviderToken(config.ci.provider);
+  const { token } = resolveProviderToken(config.ci.provider, config.ci.host);
 
   if (!token) {
     throw new Error(
@@ -137,6 +138,19 @@ export async function runSecretsSetupCommand(cwd = process.cwd()): Promise<void>
       continue;
     }
 
+    if (spec.name === 'FIREBASE_SERVICE_ACCOUNT_JSON') {
+      const check = validateServiceAccountJson(secretValue);
+      if (!check.valid) {
+        p.log.error(pc.red(`✖ Invalid FIREBASE_SERVICE_ACCOUNT_JSON: ${check.error}`));
+        continue;
+      }
+      p.log.info(
+        pc.dim(
+          `Verified Service Account JSON (project_id: ${check.data!.project_id}, email: ${check.data!.client_email})`,
+        ),
+      );
+    }
+
     const spinner = p.spinner();
     spinner.start(`Uploading ${spec.name} to ${config.ci.provider}...`);
     await provider.setSecret(spec.name, secretValue);
@@ -153,7 +167,7 @@ export async function runSecretsSetCommand(
 ): Promise<void> {
   const cwd = options.cwd ?? process.cwd();
   const config = loadConfig(cwd);
-  const { token } = resolveProviderToken(config.ci.provider);
+  const { token } = resolveProviderToken(config.ci.provider, config.ci.host);
 
   if (!token) {
     throw new Error(
@@ -167,6 +181,18 @@ export async function runSecretsSetCommand(
   if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
     const buf = fs.readFileSync(resolvedPath);
     secretValue = options.base64 ? buf.toString('base64') : buf.toString('utf-8');
+  }
+
+  if (name === 'FIREBASE_SERVICE_ACCOUNT_JSON') {
+    const check = validateServiceAccountJson(secretValue);
+    if (!check.valid) {
+      throw new Error(`Invalid FIREBASE_SERVICE_ACCOUNT_JSON: ${check.error}`);
+    }
+    console.log(
+      pc.dim(
+        `Verified Service Account JSON (project_id: ${check.data!.project_id}, email: ${check.data!.client_email})`,
+      ),
+    );
   }
 
   const provider = createCIProvider(config, token);

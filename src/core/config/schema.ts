@@ -108,6 +108,20 @@ export const StoresConfigSchema = z
   })
   .optional();
 
+export const GitLabEnterpriseConfigSchema = z.object({
+  runner_tags: z
+    .object({
+      resolve: z.array(z.string()).optional(),
+      android: z.array(z.string()).optional(),
+      ios: z.array(z.string()).optional(),
+      notify: z.array(z.string()).optional(),
+    })
+    .optional(),
+  ca_cert_path: z.string().optional(),
+  npm_registry: z.string().url().optional(),
+});
+export type GitLabEnterpriseConfig = z.infer<typeof GitLabEnterpriseConfigSchema>;
+
 export const MobshipConfigSchema = z.object({
   project: z.object({
     name: z.string().min(1, 'Project name is required'),
@@ -122,6 +136,7 @@ export const MobshipConfigSchema = z.object({
     host: z.string().url().optional(),
     default_branch: z.string().default('main'),
     cli_package: z.string().default('github:kietnt98/mobile-ship'),
+    gitlab: GitLabEnterpriseConfigSchema.optional(),
   }),
   versioning: VersioningConfigSchema.default({}),
   environments: z
