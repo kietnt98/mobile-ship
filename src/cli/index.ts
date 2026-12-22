@@ -8,7 +8,11 @@ import { runEnvAddCommand, runEnvListCommand, runEnvRemoveCommand } from './comm
 import { runInitCommand } from './commands/init.js';
 import { runNotifyCommand } from './commands/notify.js';
 import { runResolveBuildCommand } from './commands/resolve-build.js';
-import { runSecretsListCommand, runSecretsSetupCommand } from './commands/secrets.js';
+import {
+  runSecretsListCommand,
+  runSecretsSetCommand,
+  runSecretsSetupCommand,
+} from './commands/secrets.js';
 import type { CIProviderType } from '../core/config/schema.js';
 import type { SemverBump } from '../core/versioning/resolver.js';
 import type { NotificationStatus } from '../providers/notify/types.js';
@@ -91,6 +95,14 @@ secretsCmd
   .description('Interactively configure and upload secrets to GitHub Actions or GitLab CI')
   .action(async () => {
     await runSecretsSetupCommand();
+  });
+
+secretsCmd
+  .command('set <name> <valueOrFile>')
+  .description('Set or overwrite a single CI secret directly (accepts a value or local file path)')
+  .option('--base64', 'Base64-encode file content before uploading')
+  .action(async (name: string, valueOrFile: string, opts: { base64?: boolean }) => {
+    await runSecretsSetCommand(name, valueOrFile, { base64: opts.base64 });
   });
 
 program

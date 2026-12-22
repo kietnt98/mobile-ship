@@ -82,13 +82,15 @@ export async function runSecretsSetupCommand(cwd = process.cwd()): Promise<void>
     return;
   }
 
-  for (const name of selectedNames) {
-    const spec = required.find((s) => s.name === name)!;
+  const selectedSet = new Set(selectedNames);
+  const orderedSpecs = required.filter((s) => selectedSet.has(s.name));
+
+  for (const spec of orderedSpecs) {
     let secretValue = '';
 
     if (spec.isFile) {
       const filePathOrRaw = await p.text({
-        message: `${spec.name}: Enter local file path (or paste raw content):`,
+        message: `${spec.name}: Enter local file path (or paste raw content, Enter to skip):`,
         placeholder: spec.base64Encode ? './release.keystore' : './firebase-service-account.json',
       });
       if (p.isCancel(filePathOrRaw)) {
@@ -96,23 +98,38 @@ export async function runSecretsSetupCommand(cwd = process.cwd()): Promise<void>
         process.exit(0);
       }
 
-      const trimmed = filePathOrRaw.trim();
-      const resolvedPath = path.resolve(cwd, trimmed);
-      if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
-        const buf = fs.readFileSync(resolvedPath);
-        secretValue = spec.base64Encode ? buf.toString('base64') : buf.toString('utf-8');
-      } else {
-        secretValue = trimmed;
+      const trimmed = (filePathOrRaw ?? '').trim();
+      if (trimmed) {
+        const resolvedPath = path.resolve(cwd, trimmed);
+        if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
+          const buf = fs.readFileSync(resolvedPath);
+          secretValue = spec.base64Encode ? buf.toString('base64') : buf.toString('utf-8');
+        } else {
+          secretValue = trimmed;
+        }
       }
-    } else {
-      const input = await p.password({
-        message: `${spec.name} (${spec.description}):`,
+    } else if (
+      spec.name.startsWith('FIREBASE_ANDROID_APP_ID') ||
+      spec.name.startsWith('FIREBASE_IOS_APP_ID') ||
+      spec.name === 'TELEGRAM_CHAT_ID'
+    ) {
+      const input = await p.text({
+        message: `${spec.name} (${spec.description} — Enter to skip):`,
       });
       if (p.isCancel(input)) {
         p.cancel('Cancelled.');
         process.exit(0);
       }
-      secretValue = input.trim();
+      secretValue = (input ?? '').trim();
+    } else {
+      const input = await p.password({
+        message: `${spec.name} (${spec.description} — Enter to skip):`,
+      });
+      if (p.isCancel(input)) {
+        p.cancel('Cancelled.');
+        process.exit(0);
+      }
+      secretValue = (input ?? '').trim();
     }
 
     if (!secretValue) {
@@ -127,4 +144,32 @@ export async function runSecretsSetupCommand(cwd = process.cwd()): Promise<void>
   }
 
   p.outro(pc.green('All selected secrets uploaded! Run "mobship doctor" to verify.'));
+}
+
+export async function runSecretsSetCommand(
+  name: string,
+  valueOrFile: string,
+  options: { base64?: boolean; cwd?: string } = {},
+): Promise<void> {
+  const cwd = options.cwd ?? process.cwd();
+  const config = loadConfig(cwd);
+  const { token } = resolveProviderToken(config.ci.provider);
+
+  if (!token) {
+    throw new Error(
+      `No ${config.ci.provider} token found. Run "mobship auth login" or set ${config.ci.provider === 'github' ? 'GITHUB_TOKEN' : 'GITLAB_TOKEN'} first.`,
+    );
+  }
+
+  const trimmed = valueOrFile.trim();
+  const resolvedPath = path.resolve(cwd, trimmed);
+  let secretValue = trimmed;
+  if (fs.existsSync(resolvedPath) && fs.statSync(resolvedPath).isFile()) {
+    const buf = fs.readFileSync(resolvedPath);
+    secretValue = options.base64 ? buf.toString('base64') : buf.toString('utf-8');
+  }
+
+  const provider = createCIProvider(config, token);
+  await provider.setSecret(name, secretValue);
+  console.log(pc.green(`✔ Uploaded ${name} to ${config.ci.provider} (${config.ci.repository})`));
 }
