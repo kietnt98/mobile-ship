@@ -1,6 +1,6 @@
 {
   "name": "mobship",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mobile CI/CD Automation CLI for Flutter, Android Native, and iOS Native (GitHub Actions & GitLab CI/Enterprise, Fastlane, Firebase App Distribution, Telegram/Discord)",
   "license": "MIT",
   "homepage": "https://github.com/kietnt98/mobile-ship#readme",

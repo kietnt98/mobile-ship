@@ -24,7 +24,7 @@ program
   .description(
     'Mobile CI/CD Automation CLI — Build, distribute to Firebase App Distribution, and notify Telegram/Discord across GitHub Actions & GitLab CI',
   )
-  .version('0.1.0', '-V, --cli-version', 'output the CLI version');
+  .version('0.1.1', '-V, --cli-version', 'output the CLI version');
 
 program
   .command('init')
