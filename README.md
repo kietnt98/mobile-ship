@@ -71,22 +71,20 @@ flowchart LR
 
 ## Cài đặt
 
-Clone repo này về máy và link CLI toàn cục:
+Cài toàn cục qua **npm** (hoặc chạy trực tiếp bằng `npx mobship`):
 
 ```bash
-git clone git@github.com:kietnt98/mobile-ship.git
-cd mobile-ship
-npm install
-npm run build
-npm link
+npm install -g mobship
 ```
 
 Kiểm tra cài đặt thành công:
 
 ```bash
-mobship --version
+mobship --cli-version
 mobship --help
 ```
+
+*(Hoặc nếu muốn build từ source code: `git clone git@github.com:kietnt98/mobile-ship.git && cd mobile-ship && npm install && npm run build && npm link`)*
 
 ---
 

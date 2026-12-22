@@ -47,7 +47,7 @@ export function renderGitLabCiConfig(config: MobshipConfig): string {
   const hasAndroid = config.project.platforms.includes('android');
   const hasIos = config.project.platforms.includes('ios');
   const isFlutter = config.project.type === 'flutter';
-  const cliPackage = config.ci.cli_package ?? 'github:kietnt98/mobile-ship';
+  const cliPackage = config.ci.cli_package ?? 'mobship';
   const defaultEnv = Object.keys(config.environments)[0] ?? 'dev';
 
   const gitlabCfg = config.ci.gitlab;

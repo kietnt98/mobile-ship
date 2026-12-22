@@ -1,10 +1,32 @@
 {
   "name": "mobship",
   "version": "0.1.0",
-  "description": "Mobile CI/CD Automation CLI for Flutter, Android Native, and iOS Native (GitHub Actions & GitLab CI, Fastlane, Firebase App Distribution, Telegram/Discord)",
+  "description": "Mobile CI/CD Automation CLI for Flutter, Android Native, and iOS Native (GitHub Actions & GitLab CI/Enterprise, Fastlane, Firebase App Distribution, Telegram/Discord)",
+  "license": "MIT",
+  "homepage": "https://github.com/kietnt98/mobile-ship#readme",
+  "bugs": {
+    "url": "https://github.com/kietnt98/mobile-ship/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kietnt98/mobile-ship.git"
+  },
+  "keywords": [
+    "mobile",
+    "ci-cd",
+    "flutter",
+    "android",
+    "ios",
+    "fastlane",
+    "firebase-app-distribution",
+    "github-actions",
+    "gitlab-ci",
+    "telegram",
+    "discord",
+    "cli"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "bin": {
@@ -14,12 +36,13 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "dev": "tsx src/cli/index.ts",
     "build": "tsc",
-    "prepare": "npm run build",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
