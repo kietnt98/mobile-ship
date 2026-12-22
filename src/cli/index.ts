@@ -2,6 +2,7 @@
 import { Command } from 'commander';
 import pc from 'picocolors';
 import { runAuthLoginCommand, runAuthStatusCommand } from './commands/auth.js';
+import { runBotStartCommand, runBotWebhookCommand } from './commands/bot.js';
 import { runBuildCommand } from './commands/build.js';
 import { runDoctorCommand } from './commands/doctor.js';
 import { runEnvAddCommand, runEnvListCommand, runEnvRemoveCommand } from './commands/env.js';
@@ -181,6 +182,34 @@ program
       firebaseUrl: opts.firebaseUrl,
       pipelineUrl: opts.pipelineUrl,
       error: opts.error,
+    });
+  });
+
+const botCmd = program
+  .command('bot')
+  .description('Run ChatOps bot to trigger builds from Telegram / Discord messages');
+
+botCmd
+  .command('start')
+  .description('Start Telegram long-polling and/or Discord Gateway bot (no public HTTPS domain needed)')
+  .option('--telegram-only', 'Only start Telegram bot listener')
+  .option('--discord-only', 'Only start Discord bot listener')
+  .action(async (opts: { telegramOnly?: boolean; discordOnly?: boolean }) => {
+    await runBotStartCommand({
+      telegramOnly: opts.telegramOnly,
+      discordOnly: opts.discordOnly,
+    });
+  });
+
+botCmd
+  .command('webhook')
+  .description('Start HTTP webhook server for Telegram / Discord ChatOps (for VPS, Docker, reverse proxy)')
+  .option('-p, --port <port>', 'Port to listen on (default: 3000)', (v) => Number.parseInt(v, 10))
+  .option('--host <host>', 'Host interface to bind (default: 0.0.0.0)')
+  .action(async (opts: { port?: number; host?: string }) => {
+    await runBotWebhookCommand({
+      port: opts.port,
+      host: opts.host,
     });
   });
 

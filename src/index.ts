@@ -14,3 +14,7 @@ export * from './providers/notify/telegram.js';
 export * from './providers/notify/discord.js';
 export * from './providers/notify/dispatcher.js';
 export * from './templates/generator.js';
+export * from './bot/command-handler.js';
+export * from './bot/telegram-bot.js';
+export * from './bot/discord-bot.js';
+export * from './bot/webhook-server.js';
