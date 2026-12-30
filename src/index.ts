@@ -22,6 +22,8 @@ export * from './providers/store/app-store.js';
 export * from './providers/store/google-play.js';
 export * from './templates/generator.js';
 export * from './bot/command-handler.js';
+export * from './bot/multi-project.js';
 export * from './bot/telegram-bot.js';
 export * from './bot/discord-bot.js';
 export * from './bot/webhook-server.js';
+export * from './templates/bot-deploy.js';

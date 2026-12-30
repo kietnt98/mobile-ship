@@ -446,8 +446,9 @@ Sau khi submit app lên Store, bạn không cần F5 App Store Connect hay Googl
 | `mobship release [options]` | Chọn bản build cũ từ Build Registry để đẩy lên Google Play / Apple App Store |
 | `mobship track-review [--notify]` | Kiểm tra trạng thái review trên App Store Connect & Google Play, báo Telegram/Discord khi đổi trạng thái |
 | `mobship status` | Xem các CI pipeline gần đây, danh sách build trong Registry và trạng thái review mới nhất |
-| `mobship bot start` | Chạy ChatOps Bot lắng nghe lệnh `/build` (Telegram) & `!build` (Discord) qua Polling/Gateway |
-| `mobship bot webhook [--port 3000]` | Chạy HTTP Webhook Server cho Telegram / Discord ChatOps (VPS / Docker / Reverse Proxy) |
+| `mobship bot init [--target cloudflare\|docker\|both]` | Sinh sẵn bộ deploy bot 24/7 (Cloudflare Workers miễn phí &/hoặc Docker) |
+| `mobship bot start [--config mobship-bot.yml]` | Chạy ChatOps Bot lắng nghe lệnh `/build` (Telegram) & `!build` (Discord) qua Polling/Gateway |
+| `mobship bot webhook [--port 3000] [--config mobship-bot.yml]` | Chạy HTTP Webhook Server cho Telegram / Discord ChatOps (VPS / Docker / Reverse Proxy) |
 | `mobship doctor [--test-notify]` | Kiểm tra config, CI files, auth, secrets, Firebase pre-flight (`--firebase-sa`, `--firebase-app-id`) và gửi tin nhắn test |
 | `mobship auth login [--host <url>]` | Lưu token GitHub / GitLab SaaS / GitLab Enterprise theo từng host riêng biệt |
 | `mobship resolve-build [options]` | *(CI Helper)* Resolve cấu hình môi trường, version động và git changelog |
@@ -487,6 +488,41 @@ TELEGRAM_BOT_TOKEN="xxx" TELEGRAM_WEBHOOK_SECRET="my-secret" mobship bot webhook
 - `GET /health` — kiểm tra trạng thái server
 - `POST /webhook/telegram` — đăng ký với Telegram `setWebhook`
 - `POST /webhook/discord` — endpoint nhận lệnh Discord (hỗ trợ header `X-Mobship-Secret`)
+
+### 3. Deploy chạy 24/7 (Tắt máy vẫn gõ `/build` được)
+
+Chạy lệnh sau để sinh sẵn bộ deploy cho project của bạn:
+```bash
+mobship bot init
+# hoặc chọn thẳng:
+mobship bot init --target cloudflare   # Miễn phí 100% trên Cloudflare Workers (không cần VPS)
+mobship bot init --target docker       # Dockerfile + docker-compose.yml cho VPS / GitLab Enterprise
+```
+
+### 4. Multi-Project Bot (1 bot điều khiển nhiều repo mobile cho cả team/công ty)
+
+Tạo 1 file `mobship-bot.yml`:
+```yaml
+prefix: "!"
+allowed_user_ids: ["123456789"]
+projects:
+  shop-app:
+    provider: github
+    repository: org/shop-app
+    platforms: [android, ios]
+    environments: [dev, uat, prod]
+  driver-app:
+    provider: gitlab
+    host: https://git.company.com
+    repository: mobile/driver-app
+    platforms: [android]
+    environments: [dev, prod]
+```
+Chạy bot ở chế độ multi-project:
+```bash
+mobship bot start --config mobship-bot.yml
+```
+Sau đó gõ trong Telegram / Discord: `/projects`, `/build shop-app dev android`, `/build driver-app prod --bump patch`, `/status shop-app`.
 
 ---
 
