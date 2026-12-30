@@ -1,6 +1,6 @@
 import type { MobshipConfig } from '../core/config/schema.js';
 import type { CIProvider } from '../providers/ci/types.js';
-import { handleBotCommand, type BotReply } from './command-handler.js';
+import { handleBotCommand, type BotIncomingContext, type BotReply } from './command-handler.js';
 
 export interface DiscordMessageEvent {
   id: string;
@@ -15,8 +15,10 @@ export interface DiscordMessageEvent {
 
 export interface DiscordHandlerDeps {
   botToken: string;
-  config: MobshipConfig;
-  ciProvider: CIProvider;
+  config?: MobshipConfig;
+  ciProvider?: CIProvider;
+  customHandler?: (ctx: BotIncomingContext) => Promise<BotReply>;
+  prefix?: string;
   fetchImpl?: typeof fetch;
   onLog?: (msg: string) => void;
 }
@@ -58,17 +60,17 @@ export async function handleDiscordMessage(
     return { handled: false, text: '' };
   }
 
-  const reply = await handleBotCommand(
-    {
-      channel: 'discord',
-      userId: msg.author.id,
-      username: msg.author.username,
-      chatId: msg.channel_id,
-      text: msg.content,
-    },
-    deps.config,
-    deps.ciProvider,
-  );
+  const ctx: BotIncomingContext = {
+    channel: 'discord',
+    userId: msg.author.id,
+    username: msg.author.username,
+    chatId: msg.channel_id,
+    text: msg.content,
+  };
+
+  const reply = deps.customHandler
+    ? await deps.customHandler(ctx)
+    : await handleBotCommand(ctx, deps.config!, deps.ciProvider!);
 
   if (reply.handled && reply.text) {
     deps.onLog?.(`[discord] ${msg.author.username} (${msg.channel_id}): ${msg.content}`);
@@ -177,7 +179,7 @@ export async function startDiscordGateway(options: DiscordGatewayOptions): Promi
           if (payload.op === 0) {
             if (payload.t === 'READY') {
               const user = (payload.d?.user as { username?: string } | undefined)?.username;
-              const prefix = options.config.bot?.prefix ?? '!';
+              const prefix = options.prefix ?? options.config?.bot?.prefix ?? '!';
               options.onLog?.(
                 `[discord] Logged in as ${user ?? 'bot'}. Listening for ${prefix}build, ${prefix}envs, ${prefix}status, ${prefix}help...`,
               );

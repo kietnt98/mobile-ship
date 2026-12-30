@@ -1,13 +1,15 @@
 import http from 'node:http';
 import type { MobshipConfig } from '../core/config/schema.js';
 import type { CIProvider } from '../providers/ci/types.js';
-import { handleBotCommand } from './command-handler.js';
+import { handleBotCommand, type BotIncomingContext, type BotReply } from './command-handler.js';
 import { sendDiscordReply } from './discord-bot.js';
 import { handleTelegramUpdate, type TelegramUpdate } from './telegram-bot.js';
 
 export interface BotWebhookServerOptions {
-  config: MobshipConfig;
-  ciProvider: CIProvider;
+  config?: MobshipConfig;
+  ciProvider?: CIProvider;
+  customHandler?: (ctx: BotIncomingContext) => Promise<BotReply>;
+  projectLabel?: string;
   telegramBotToken?: string;
   telegramWebhookSecret?: string;
   discordBotToken?: string;
@@ -46,9 +48,9 @@ export function createBotWebhookServer(options: BotWebhookServerOptions): http.S
       if (method === 'GET' && urlPath === '/health') {
         sendJson(res, 200, {
           ok: true,
-          project: options.config.project.name,
-          provider: options.config.ci.provider,
-          repository: options.config.ci.repository,
+          project: options.projectLabel ?? options.config?.project.name ?? 'multi-project',
+          provider: options.config?.ci.provider ?? 'multi',
+          repository: options.config?.ci.repository ?? 'multi',
         });
         return;
       }
@@ -72,6 +74,7 @@ export function createBotWebhookServer(options: BotWebhookServerOptions): http.S
           botToken: options.telegramBotToken,
           config: options.config,
           ciProvider: options.ciProvider,
+          customHandler: options.customHandler,
           fetchImpl: options.fetchImpl,
           onLog: options.onLog,
         });
@@ -96,17 +99,16 @@ export function createBotWebhookServer(options: BotWebhookServerOptions): http.S
         const username = body.username ? String(body.username) : undefined;
         const messageId = body.message_id ? String(body.message_id) : undefined;
 
-        const reply = await handleBotCommand(
-          {
-            channel: 'discord',
-            userId,
-            username,
-            chatId,
-            text,
-          },
-          options.config,
-          options.ciProvider,
-        );
+        const ctx: BotIncomingContext = {
+          channel: 'discord',
+          userId,
+          username,
+          chatId,
+          text,
+        };
+        const reply = options.customHandler
+          ? await options.customHandler(ctx)
+          : await handleBotCommand(ctx, options.config!, options.ciProvider!);
 
         if (reply.handled && reply.text && options.discordBotToken && chatId) {
           await sendDiscordReply(
